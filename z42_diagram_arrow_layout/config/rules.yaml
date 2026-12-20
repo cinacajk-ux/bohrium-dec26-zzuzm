@@ -1,0 +1,18 @@
+challenge_id: challenge-1233bebf
+package: z42_diagram_arrow_layout
+output_mode: work_draft
+domain_kind: diagram_qa
+domain_rules:
+- 'Build numbered [E1: A -> B] edge checklist before image editing'
+- Call raster image-edit model and visually verify every arrowhead direction
+- Zero reversed/crossed arrows
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Landscape-to-portrait reflow collisions
+- Misspelled node labels
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

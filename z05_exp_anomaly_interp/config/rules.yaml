@@ -1,0 +1,18 @@
+challenge_id: challenge-8354c69a
+package: z05_exp_anomaly_interp
+output_mode: direct_output
+domain_kind: anomaly
+domain_rules:
+- Separate instrument/sensor artifact from genuine physical signal
+- Compare robust IQR/MAD and z-score flags against baseline
+- Never silently delete flagged points
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Drift trends mistaken for point outliers
+- Multimodal baseline distributions
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

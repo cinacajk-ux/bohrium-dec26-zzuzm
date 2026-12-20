@@ -1,0 +1,218 @@
+[
+  {
+    "term_id": "T001",
+    "source_id": "M001",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Surface area per unit mass of porous solid (m2/g)."
+  },
+  {
+    "term_id": "T002",
+    "source_id": "M002",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Surface area derived from Brunauer-Emmett-Teller multilayer adsorption."
+  },
+  {
+    "term_id": "T003",
+    "source_id": "M001",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Pore with internal width not exceeding 2 nm (IUPAC)."
+  },
+  {
+    "term_id": "T004",
+    "source_id": "M001",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Pore with internal width between 2 nm and 50 nm (IUPAC)."
+  },
+  {
+    "term_id": "T005",
+    "source_id": "M001",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Pore with internal width exceeding 50 nm (IUPAC)."
+  },
+  {
+    "term_id": "T006",
+    "source_id": "M001",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Total volume of pores per unit mass (cm3/g)."
+  },
+  {
+    "term_id": "T007",
+    "source_id": "M001",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Distribution of pore volume with respect to pore width."
+  },
+  {
+    "term_id": "T008",
+    "source_id": "M001",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Amount adsorbed vs equilibrium relative pressure at constant T."
+  },
+  {
+    "term_id": "T009",
+    "source_id": "M001",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Divergence between adsorption and desorption branches in mesopores."
+  },
+  {
+    "term_id": "T010",
+    "source_id": "M001",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Vapor-to-liquid phase transition inside mesopores below saturation pressure."
+  },
+  {
+    "term_id": "T011",
+    "source_id": "M003",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Potentiodynamic technique sweeping potential linearly back and forth."
+  },
+  {
+    "term_id": "T012",
+    "source_id": "M003",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Single-direction linear potential sweep measuring Faradaic current."
+  },
+  {
+    "term_id": "T013",
+    "source_id": "M003",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Difference between applied electrode potential and thermodynamic equilibrium potential."
+  },
+  {
+    "term_id": "T014",
+    "source_id": "M003",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Slope of overpotential vs log current density indicating rate-determining step."
+  },
+  {
+    "term_id": "T015",
+    "source_id": "M003",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Balanced anodic/cathodic current density at equilibrium."
+  },
+  {
+    "term_id": "T016",
+    "source_id": "M003",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Ratio of charge consumed by target reaction to total charge passed."
+  },
+  {
+    "term_id": "T017",
+    "source_id": "M007",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Small-amplitude AC perturbation measuring complex impedance Z(w)."
+  },
+  {
+    "term_id": "T018",
+    "source_id": "M007",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Complex-plane plot of -Z'' vs Z' across frequencies."
+  },
+  {
+    "term_id": "T019",
+    "source_id": "M007",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Resistance associated with interfacial electron-transfer kinetics (Rct)."
+  },
+  {
+    "term_id": "T020",
+    "source_id": "M007",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Ohmic resistance of bulk electrolyte between working and reference electrodes (Rs)."
+  },
+  {
+    "term_id": "T021",
+    "source_id": "M007",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Semi-infinite linear diffusion impedance element at low frequency."
+  },
+  {
+    "term_id": "T022",
+    "source_id": "M004",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Non-Faradaic electrostatic capacitance at electrode-electrolyte interface (Cdl)."
+  },
+  {
+    "term_id": "T023",
+    "source_id": "M004",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Fast reversible surface/near-surface Faradaic charge storage."
+  },
+  {
+    "term_id": "T024",
+    "source_id": "M004",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Capacitance normalized by active mass, area, or volume (F/g)."
+  },
+  {
+    "term_id": "T025",
+    "source_id": "M004",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Constant-current cycling test for capacity and rate capability."
+  },
+  {
+    "term_id": "T026",
+    "source_id": "M005",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Energy required to eject a core-level electron in XPS (eV)."
+  },
+  {
+    "term_id": "T027",
+    "source_id": "M005",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Binding energy shift reflecting oxidation state and coordination."
+  },
+  {
+    "term_id": "T028",
+    "source_id": "M006",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Constructive X-ray interference satisfying 2d sin(theta) = n*lambda."
+  },
+  {
+    "term_id": "T029",
+    "source_id": "M006",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Perpendicular distance between adjacent parallel lattice planes (d_hkl)."
+  },
+  {
+    "term_id": "T030",
+    "source_id": "M006",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Relates XRD peak broadening to mean coherent crystallite size."
+  },
+  {
+    "term_id": "T031",
+    "source_id": "M008",
+    "locator": "Section 2 / Core Definition",
+    "quote": "TEM diffraction pattern from a micrometer-scale specimen region."
+  },
+  {
+    "term_id": "T032",
+    "source_id": "M008",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Phase-contrast imaging resolving atomic lattice fringes."
+  },
+  {
+    "term_id": "T033",
+    "source_id": "M009",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Number of catalytic reaction cycles per active site per unit time (TOF)."
+  },
+  {
+    "term_id": "T034",
+    "source_id": "M009",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Activity vs descriptor plot illustrating Sabatier optimum binding."
+  },
+  {
+    "term_id": "T035",
+    "source_id": "M010",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Raman ID/IG ratio quantifying sp2 carbon defect density."
+  },
+  {
+    "term_id": "T036",
+    "source_id": "M009",
+    "locator": "Section 2 / Core Definition",
+    "quote": "Catalytic current normalized by catalyst loading mass (A/mg)."
+  }
+]

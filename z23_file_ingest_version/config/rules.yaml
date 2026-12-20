@@ -1,0 +1,18 @@
+challenge_id: challenge-2bfd9194
+package: z23_file_ingest_version
+output_mode: direct_output
+domain_kind: file_mgr
+domain_rules:
+- Inventory file types, sizes, hashes, and directory hierarchy
+- Detect duplicate files and version diffs
+- Warn explicitly on unreadable/restricted files
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Corrupted or zero-byte files
+- Encoding mismatches (UTF-8 vs GBK)
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

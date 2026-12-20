@@ -1,0 +1,18 @@
+challenge_id: challenge-b54a152b
+package: z36_discussion_hedge_prevent
+output_mode: work_draft
+domain_kind: discussion
+domain_rules:
+- Cover every outline point within exact word/character budget
+- Prevent stacked AI hedging while keeping real limitations and negative results
+- Bind claims to results
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Tight word budgets requiring concise synthesis
+- Negative findings
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

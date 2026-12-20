@@ -1,0 +1,290 @@
+[
+  {
+    "id": "T001",
+    "en": "Specific Surface Area",
+    "zh": "比表面积",
+    "domain": "materials_electrochem",
+    "source_id": "M001",
+    "definition": "Surface area per unit mass of porous solid (m2/g)."
+  },
+  {
+    "id": "T002",
+    "en": "BET Surface Area",
+    "zh": "BET比表面积",
+    "domain": "materials_electrochem",
+    "source_id": "M002",
+    "definition": "Surface area derived from Brunauer-Emmett-Teller multilayer adsorption."
+  },
+  {
+    "id": "T003",
+    "en": "Micropore",
+    "zh": "微孔",
+    "domain": "materials_electrochem",
+    "source_id": "M001",
+    "definition": "Pore with internal width not exceeding 2 nm (IUPAC)."
+  },
+  {
+    "id": "T004",
+    "en": "Mesopore",
+    "zh": "介孔",
+    "domain": "materials_electrochem",
+    "source_id": "M001",
+    "definition": "Pore with internal width between 2 nm and 50 nm (IUPAC)."
+  },
+  {
+    "id": "T005",
+    "en": "Macropore",
+    "zh": "大孔",
+    "domain": "materials_electrochem",
+    "source_id": "M001",
+    "definition": "Pore with internal width exceeding 50 nm (IUPAC)."
+  },
+  {
+    "id": "T006",
+    "en": "Pore Volume",
+    "zh": "孔容",
+    "domain": "materials_electrochem",
+    "source_id": "M001",
+    "definition": "Total volume of pores per unit mass (cm3/g)."
+  },
+  {
+    "id": "T007",
+    "en": "Pore Size Distribution",
+    "zh": "孔径分布",
+    "domain": "materials_electrochem",
+    "source_id": "M001",
+    "definition": "Distribution of pore volume with respect to pore width."
+  },
+  {
+    "id": "T008",
+    "en": "Adsorption Isotherm",
+    "zh": "吸附等温线",
+    "domain": "materials_electrochem",
+    "source_id": "M001",
+    "definition": "Amount adsorbed vs equilibrium relative pressure at constant T."
+  },
+  {
+    "id": "T009",
+    "en": "Hysteresis Loop",
+    "zh": "滞后环",
+    "domain": "materials_electrochem",
+    "source_id": "M001",
+    "definition": "Divergence between adsorption and desorption branches in mesopores."
+  },
+  {
+    "id": "T010",
+    "en": "Capillary Condensation",
+    "zh": "毛细管凝聚",
+    "domain": "materials_electrochem",
+    "source_id": "M001",
+    "definition": "Vapor-to-liquid phase transition inside mesopores below saturation pressure."
+  },
+  {
+    "id": "T011",
+    "en": "Cyclic Voltammetry",
+    "zh": "循环伏安法",
+    "domain": "materials_electrochem",
+    "source_id": "M003",
+    "definition": "Potentiodynamic technique sweeping potential linearly back and forth."
+  },
+  {
+    "id": "T012",
+    "en": "Linear Sweep Voltammetry",
+    "zh": "线性扫描伏安法",
+    "domain": "materials_electrochem",
+    "source_id": "M003",
+    "definition": "Single-direction linear potential sweep measuring Faradaic current."
+  },
+  {
+    "id": "T013",
+    "en": "Overpotential",
+    "zh": "过电位",
+    "domain": "materials_electrochem",
+    "source_id": "M003",
+    "definition": "Difference between applied electrode potential and thermodynamic equilibrium potential."
+  },
+  {
+    "id": "T014",
+    "en": "Tafel Slope",
+    "zh": "塔菲尔斜率",
+    "domain": "materials_electrochem",
+    "source_id": "M003",
+    "definition": "Slope of overpotential vs log current density indicating rate-determining step."
+  },
+  {
+    "id": "T015",
+    "en": "Exchange Current Density",
+    "zh": "交换电流密度",
+    "domain": "materials_electrochem",
+    "source_id": "M003",
+    "definition": "Balanced anodic/cathodic current density at equilibrium."
+  },
+  {
+    "id": "T016",
+    "en": "Faradaic Efficiency",
+    "zh": "法拉第效率",
+    "domain": "materials_electrochem",
+    "source_id": "M003",
+    "definition": "Ratio of charge consumed by target reaction to total charge passed."
+  },
+  {
+    "id": "T017",
+    "en": "Electrochemical Impedance Spectroscopy",
+    "zh": "电化学阻抗谱",
+    "domain": "materials_electrochem",
+    "source_id": "M007",
+    "definition": "Small-amplitude AC perturbation measuring complex impedance Z(w)."
+  },
+  {
+    "id": "T018",
+    "en": "Nyquist Plot",
+    "zh": "奈奎斯特图",
+    "domain": "materials_electrochem",
+    "source_id": "M007",
+    "definition": "Complex-plane plot of -Z'' vs Z' across frequencies."
+  },
+  {
+    "id": "T019",
+    "en": "Charge-Transfer Resistance",
+    "zh": "电荷转移电阻",
+    "domain": "materials_electrochem",
+    "source_id": "M007",
+    "definition": "Resistance associated with interfacial electron-transfer kinetics (Rct)."
+  },
+  {
+    "id": "T020",
+    "en": "Solution Resistance",
+    "zh": "溶液电阻",
+    "domain": "materials_electrochem",
+    "source_id": "M007",
+    "definition": "Ohmic resistance of bulk electrolyte between working and reference electrodes (Rs)."
+  },
+  {
+    "id": "T021",
+    "en": "Warburg Impedance",
+    "zh": "韦伯阻抗",
+    "domain": "materials_electrochem",
+    "source_id": "M007",
+    "definition": "Semi-infinite linear diffusion impedance element at low frequency."
+  },
+  {
+    "id": "T022",
+    "en": "Double-Layer Capacitance",
+    "zh": "双电层电容",
+    "domain": "materials_electrochem",
+    "source_id": "M004",
+    "definition": "Non-Faradaic electrostatic capacitance at electrode-electrolyte interface (Cdl)."
+  },
+  {
+    "id": "T023",
+    "en": "Pseudocapacitance",
+    "zh": "赝电容",
+    "domain": "materials_electrochem",
+    "source_id": "M004",
+    "definition": "Fast reversible surface/near-surface Faradaic charge storage."
+  },
+  {
+    "id": "T024",
+    "en": "Specific Capacitance",
+    "zh": "比电容",
+    "domain": "materials_electrochem",
+    "source_id": "M004",
+    "definition": "Capacitance normalized by active mass, area, or volume (F/g)."
+  },
+  {
+    "id": "T025",
+    "en": "Galvanostatic Charge-Discharge",
+    "zh": "恒电流充放电",
+    "domain": "materials_electrochem",
+    "source_id": "M004",
+    "definition": "Constant-current cycling test for capacity and rate capability."
+  },
+  {
+    "id": "T026",
+    "en": "Binding Energy",
+    "zh": "结合能",
+    "domain": "materials_electrochem",
+    "source_id": "M005",
+    "definition": "Energy required to eject a core-level electron in XPS (eV)."
+  },
+  {
+    "id": "T027",
+    "en": "Chemical Shift",
+    "zh": "化学位移",
+    "domain": "materials_electrochem",
+    "source_id": "M005",
+    "definition": "Binding energy shift reflecting oxidation state and coordination."
+  },
+  {
+    "id": "T028",
+    "en": "Bragg Diffraction",
+    "zh": "布拉格衍射",
+    "domain": "materials_electrochem",
+    "source_id": "M006",
+    "definition": "Constructive X-ray interference satisfying 2d sin(theta) = n*lambda."
+  },
+  {
+    "id": "T029",
+    "en": "Interplanar Spacing",
+    "zh": "晶面间距",
+    "domain": "materials_electrochem",
+    "source_id": "M006",
+    "definition": "Perpendicular distance between adjacent parallel lattice planes (d_hkl)."
+  },
+  {
+    "id": "T030",
+    "en": "Scherrer Equation",
+    "zh": "谢乐公式",
+    "domain": "materials_electrochem",
+    "source_id": "M006",
+    "definition": "Relates XRD peak broadening to mean coherent crystallite size."
+  },
+  {
+    "id": "T031",
+    "en": "Selected Area Electron Diffraction",
+    "zh": "选区电子衍射",
+    "domain": "materials_electrochem",
+    "source_id": "M008",
+    "definition": "TEM diffraction pattern from a micrometer-scale specimen region."
+  },
+  {
+    "id": "T032",
+    "en": "High-Resolution TEM",
+    "zh": "高分辨透射电镜",
+    "domain": "materials_electrochem",
+    "source_id": "M008",
+    "definition": "Phase-contrast imaging resolving atomic lattice fringes."
+  },
+  {
+    "id": "T033",
+    "en": "Turnover Frequency",
+    "zh": "转换频率",
+    "domain": "materials_electrochem",
+    "source_id": "M009",
+    "definition": "Number of catalytic reaction cycles per active site per unit time (TOF)."
+  },
+  {
+    "id": "T034",
+    "en": "Volcano Plot",
+    "zh": "火山图",
+    "domain": "materials_electrochem",
+    "source_id": "M009",
+    "definition": "Activity vs descriptor plot illustrating Sabatier optimum binding."
+  },
+  {
+    "id": "T035",
+    "en": "D/G Intensity Ratio",
+    "zh": "D/G峰强比",
+    "domain": "materials_electrochem",
+    "source_id": "M010",
+    "definition": "Raman ID/IG ratio quantifying sp2 carbon defect density."
+  },
+  {
+    "id": "T036",
+    "en": "Mass Activity",
+    "zh": "质量活性",
+    "domain": "materials_electrochem",
+    "source_id": "M009",
+    "definition": "Catalytic current normalized by catalyst loading mass (A/mg)."
+  }
+]

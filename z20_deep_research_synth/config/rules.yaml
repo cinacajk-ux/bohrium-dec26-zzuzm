@@ -1,0 +1,18 @@
+challenge_id: agent-f8fb8bda
+package: z20_deep_research_synth
+output_mode: direct_output
+domain_kind: synth
+domain_rules:
+- Decompose research question into verifiable sub-questions
+- Bind every claim to verbatim quote + source_id
+- Reconcile conflicting evidence explicitly
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Sparse evidence for sub-questions marked insufficient_evidence
+- Circular citations
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

@@ -1,0 +1,18 @@
+challenge_id: challenge-de9f0708
+package: z33_academic_compliance
+output_mode: direct_output
+domain_kind: compliance
+domain_rules:
+- Check IRB/ethics approval, informed consent, data/code availability, and COI statements
+- Verify against raw manuscript sections
+- Distinguish missing vs non-applicable
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Animal vs human ethics requirements
+- Clinical trial registration gaps
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

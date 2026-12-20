@@ -1,0 +1,18 @@
+challenge_id: ai-53cb5f80
+package: z38_ai_context_judge
+output_mode: work_draft
+domain_kind: ctx_judge
+domain_rules:
+- Output ONLY binary '应修改' or '应保留' per candidate anchor
+- Protect enumerated methods, definitions, and evidence-bounded comparisons
+- Never rewrite source text
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Form-triggered AI markers that serve valid academic functions
+- Scope expansion attempts
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

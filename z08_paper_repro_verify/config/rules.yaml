@@ -1,0 +1,18 @@
+challenge_id: challenge-da62e8d4
+package: z08_paper_repro_verify
+output_mode: direct_output
+domain_kind: repro
+domain_rules:
+- Verify reported metrics against recomputed script outputs within tolerance
+- Audit random seed, split, and preprocessing consistency
+- Classify discrepancies honestly
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Missing hyperparameter values in paper text
+- Stochastic variance across seeds
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

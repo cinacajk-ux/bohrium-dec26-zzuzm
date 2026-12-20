@@ -1,0 +1,18 @@
+challenge_id: challenge-7817b701
+package: z40_writing_boundary_switch
+output_mode: work_draft
+domain_kind: boundary
+domain_rules:
+- Lock equations, code/identifiers, verbatim quotes, and citation keys before editing
+- Log exact boundary-switch rule IDs
+- Prevent mode bleed
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Inline math inside prose
+- Nested quotation blocks
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

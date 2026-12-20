@@ -1,0 +1,19 @@
+challenge_id: challenge-c6011c12
+package: z41_series_style_unify
+output_mode: work_draft
+domain_kind: style_unify
+domain_rules:
+- Unify font family, palette, line width, legend placement, and axis styling across
+  all figures
+- Preserve underlying data values
+- Verify visual consistency
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Mixed aspect ratios across panels
+- CJK + Latin font pairing
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

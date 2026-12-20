@@ -1,0 +1,18 @@
+challenge_id: challenge-44dab433
+package: z35_remove_defensive_hedge
+output_mode: work_draft
+domain_kind: unhedge
+domain_rules:
+- Remove stacked defensive hedges and empty throat-clearing
+- Preserve genuine sample-size, method, and statistical caveats intact
+- Maintain exact numeric values
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Legitimate uncertainty bounds mistaken for hedging
+- Over-assertive rewrites
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

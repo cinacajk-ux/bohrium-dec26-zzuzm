@@ -1,37 +1,38 @@
 ---
-name: z01-data-cleaning
-description: 科研数据清洗与处理 (challenge-a0e888fa) — Harbor Skill with 3-phase intake, deterministic domain execution, and output_contract verification.
+name: zzu-data-cleaning
+description: "Rule-engine and single-entry pipeline for 科研数据清洗与缺失值规范化 (challenge-a0e888fa) using declarative rules.yaml and deterministic verification."
 ---
 
-# 科研数据清洗与处理 (`challenge-a0e888fa`)
+# 科研数据清洗与缺失值规范化 (`zzu-data-cleaning` / `challenge-a0e888fa`)
 
-## Runtime Contract & Hard Guardrails
-1. **Inspect First**: Always read `/input/case.json`, `/input/task.md`, and `environment/resources.yaml` before acting; never assume file contents from labels.
-2. **Paths & Deliverables**: Scripts live under `/skills/weekly-skill/scripts/` and domain rules under `/skills/weekly-skill/references/rules.md`. Work in `/app/work/`; write final deliverables and `/app/output/result.json` (containing `case_id` and ALL `output_contract` fields).
-3. **Budget Discipline**: 64 model requests / 900s max — save an honest partial `/app/output/result.json` checkpoint before request 40 and refine iteratively.
-4. **Concrete Case Grounding**: Published aggregate table transcriptions with injected storage/encoding faults, dictionary, per-metric unit/QC rules, and workorder. NEVER silently impute missing/invalid source values or infer/fabricate population statistics.
+## Role & Scope
+This skill implements a **Rule-Engine + Single-Entry Pipeline** (`config/rules.yaml` + `tools/pipeline.py`) for **科研数据清洗与缺失值规范化** (`challenge-a0e888fa`).
+It is designed to deliver verifiable, contract-exact outputs grounded strictly in `/input` materials.
 
-## 3-Phase Execution Playbook
-### Phase 1: Intake
+## Stage 1: Workspace Scan & Contract Discovery
+1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan_manifest.json`.
+2. Inspect `/input/task.md`, `/input/case.json` (`output_contract.required_fields`), and `common/output-requirements.md` if present.
+3. Read `config/rules.yaml` for domain invariants and anti-fabrication guardrails.
+
+## Stage 2: Domain Rules & Execution
+- Identify missingness mechanism (MCAR/MAR/MNAR) before imputation
+- Deduplicate on canonical primary keys and log dropped rows
+- Reconcile pre/post row counts
+
+Run the single-entry pipeline:
 ```bash
-python3 /skills/weekly-skill/scripts/intake.py --input-dir /input --out /app/work/intake_manifest.json
+python3 tools/pipeline.py run --input-dir /input --out /app/output/result.json
 ```
-Inspect `/app/work/intake_manifest.json` to confirm `case_id`, all `output_contract` required fields, and every input file's encoding/schema.
+**Output Mode (`direct_output`)**: Write structured domain output to `/app/output/result.json` (plus any required CSV/SVG/JSON artifacts), then enrich with full reasoning.
 
-### Phase 2: Domain Execution & Contract Completion
+## Stage 3: Edge Cases & Guardrails
+- Empty columns or mixed numeric/string sentinels (NA, -999, N/A)
+- Duplicate records with conflicting timestamps
+- Never fabricate numbers, citations, DOIs, or unverified file paths.
+- Preserve exact `case_id` and disclose limitations honestly when evidence is incomplete.
+
+## Stage 4: Pre-Delivery Contract Gate
 ```bash
-python3 /skills/weekly-skill/scripts/clean_data.py --input-dir /input --out-dir /app/output
+python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify_report.json
 ```
-1. Auto-detect encoding (`utf-8-sig`, `utf-8`, `gbk`, `gb18030`) and strip whitespace/control chars.
-2. Separate missing sentinels (`NA`, `-999`, `<LOD`, `NaN`) from true `0`/`0.0` (`silent_imputation_performed: false`).
-3. Deduplicate by primary key if specified, apply reversible unit conversions if configured, and flag IQR outliers (`< Q1-1.5*IQR` or `> Q3+1.5*IQR`) without silent deletion.
-**Important**: After running `clean_data.py`, inspect `/app/output/result.json` against `/input/case.json`'s `output_contract` and enrich any case-specific narrative/evidence fields directly from `/input/` without fabricating data.
-
-### Phase 3: Verification & Packaging
-```bash
-python3 /skills/weekly-skill/scripts/verify_and_package.py --case-json /input/case.json --result-json /app/output/result.json --out-report /app/work/verify_report.json
-```
-
-## Exception & Degradation Matrix
-- All-missing column: skip IQR calculation, log `all_missing`.
-- Encoding error: fallback through `utf-8-sig -> utf-8 -> gbk -> gb18030`.
+Confirm `"passed": true` and all required auxiliary artifacts exist before finishing.

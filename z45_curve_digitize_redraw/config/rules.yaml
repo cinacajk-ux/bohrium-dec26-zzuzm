@@ -1,0 +1,18 @@
+challenge_id: challenge-c429b75d
+package: z45_curve_digitize_redraw
+output_mode: direct_output
+domain_kind: digitize
+domain_rules:
+- Run digitize.py <image> <meta.json> <out_dir> for data.csv (series,x,y) and editable
+  <text> figure.svg
+- Inspect debug_overlay.png and override --plot-box/--exclude-box if needed
+- Never embed raster in SVG
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Pure CSS colors (#0000ff), log-Y/fraction-Y axes, inner legends, and gridlines
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

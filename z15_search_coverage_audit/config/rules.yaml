@@ -1,0 +1,18 @@
+challenge_id: challenge-0467f5db
+package: z15_search_coverage_audit
+output_mode: direct_output
+domain_kind: coverage
+domain_rules:
+- Audit recall against known seed/benchmark papers
+- Identify missing synonyms, MeSH terms, or venue/year gaps
+- Recommend targeted query expansions
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Overly narrow Boolean AND chains
+- Non-English or regional database omissions
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

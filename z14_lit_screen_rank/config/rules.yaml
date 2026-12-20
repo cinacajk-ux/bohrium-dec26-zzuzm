@@ -1,0 +1,18 @@
+challenge_id: challenge-2dd1f64c
+package: z14_lit_screen_rank
+output_mode: direct_output
+domain_kind: screen
+domain_rules:
+- Apply explicit inclusion/exclusion criteria deterministically
+- Record exclusion reason code for every rejected record
+- Rank included studies by relevance+rigor
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Borderline abstracts requiring full-text flag
+- Missing abstract fields
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

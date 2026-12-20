@@ -1,0 +1,18 @@
+challenge_id: challenge-073af7d3
+package: z22_frontier_trend_analysis
+output_mode: direct_output
+domain_kind: trend
+domain_rules:
+- Distinguish real inflection points from random yearly noise
+- Note publication-caliber effects (preprint vs journal)
+- Prove research gaps via exclusion criteria
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Small-N recent years appearing as artificial decline
+- Topic split/merge drift
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

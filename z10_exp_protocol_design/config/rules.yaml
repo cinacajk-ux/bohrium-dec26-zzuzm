@@ -1,0 +1,18 @@
+challenge_id: challenge-cf1995b5
+package: z10_exp_protocol_design
+output_mode: direct_output
+domain_kind: protocol
+domain_rules:
+- Include positive, negative, and vehicle/sham controls
+- Specify sample size justification, randomization, and blinding
+- Define measurable endpoints
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Resource/equipment constraints limiting replicates
+- Confounding batch effects
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present

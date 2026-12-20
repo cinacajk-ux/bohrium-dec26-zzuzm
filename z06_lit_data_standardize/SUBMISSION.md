@@ -1,10 +1,13 @@
-# 文献数据清洗与标准化技能包
+# SUBMISSION — 文献实验数据提取与SI单位标准化 (`challenge-f4bca185`)
 
 ## 好任务
-对从文献抽取的异构数值表进行单位换算、小数格式归一与按实验条件隔离的去重。
+本 Skill 面向 **文献实验数据提取与SI单位标准化**（`challenge-f4bca185`），解决科研流程中手工处理易出错、口径不一致、结果不可回溯的问题；明确不处理超出本地输入证据范围的臆测推断。
 
 ## 好作品
-三阶段架构（`intake.py` → `standardize_lit_data.py` → `verify_and_package.py`），绝不跨实验条件误并。
+采用 **zzu-zm 规则引擎 + 单入口流水线架构**：
+- `config/rules.yaml`：声明式定义领域规则、防误伤边界与输出契约检查项；
+- `tools/pipeline.py`：提供 `scan` / `run` / `verify` 三段式子命令，执行确定性扫描、领域计算与契约核验；
+- `SKILL.md`：按 `direct_output` 模式协调脚本与 Agent 推理，确保 100% 满足 `output_contract`。
 
 ## 好效果
-已在本地含欧式小数逗号、单位换算与跨条件隔离样例上实测通过。
+已通过 `zzu-zm` 45 题全量本地端到端测试（`scan` -> `run` -> `verify`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。

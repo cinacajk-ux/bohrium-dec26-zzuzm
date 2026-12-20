@@ -1,0 +1,18 @@
+challenge_id: challenge-16d4414d
+package: z30_argument_consistency
+output_mode: direct_output
+domain_kind: arg_audit
+domain_rules:
+- Trace premise -> evidence -> conclusion chain per claim
+- Flag unsupported logical leaps or overstated causality
+- Record exact section/paragraph locators
+anti_over_edit_guardrails:
+- Never fabricate numbers, citations, or missing evidence
+- Preserve exact case_id and required output_contract fields
+edge_cases:
+- Correlation presented as causation
+- Abstract claims exceeding Results
+output_contract_checks:
+- result.json exists
+- case_id matches
+- all required_fields present
