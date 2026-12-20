@@ -16,3 +16,7 @@ output_contract_checks:
 - result.json exists
 - case_id matches
 - all required_fields present
+thresholds:
+  outside_changed_pct_max: 2.5
+  inside_changed_pct_min: 0.5
+  pixel_delta: 24
