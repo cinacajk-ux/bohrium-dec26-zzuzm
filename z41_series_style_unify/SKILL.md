@@ -1,38 +1,37 @@
 ---
 name: zzu-series-style-unify
-description: "Rule-engine and single-entry pipeline for 系列科研图表风格统一 (challenge-c6011c12) using declarative rules.yaml and deterministic verification."
+description: "Unify font family, palette, stroke width, legend placement, and axis styling across all figures while preserving 100% of underlying data."
 ---
 
 # 系列科研图表风格统一 (`zzu-series-style-unify` / `challenge-c6011c12`)
 
 ## Role & Scope
-This skill implements a **Rule-Engine + Single-Entry Pipeline** (`config/rules.yaml` + `tools/pipeline.py`) for **系列科研图表风格统一** (`challenge-c6011c12`).
-It is designed to deliver verifiable, contract-exact outputs grounded strictly in `/input` materials.
+This skill guides the Agent through **raster scientific figure editing** for **系列科研图表风格统一** (`challenge-c6011c12`), combining deterministic `/app/work/` spec compilation with the environment's image-generation/editing model and a mandatory visual QA loop.
 
 ## Stage 1: Workspace Scan & Contract Discovery
 1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan_manifest.json`.
-2. Inspect `/input/task.md`, `/input/case.json` (`output_contract.required_fields`), and `common/output-requirements.md` if present.
-3. Read `config/rules.yaml` for domain invariants and anti-fabrication guardrails.
+2. Inspect `/input/task.md`, `/input/case.json` (`output_contract.required_fields`), `environment/resources.yaml` (image-editing model/tool), and all input `.png`/`.jpg` figures.
+3. Read `config/rules.yaml` and `config/prompt_blueprint.md`.
 
-## Stage 2: Domain Rules & Execution
-- Unify font family, palette, line width, legend placement, and axis styling across all figures
-- Preserve underlying data values
-- Verify visual consistency
-
-Run the single-entry pipeline:
+## Stage 2: Deterministic Spec & Prompt Compilation (`/app/work/` ONLY)
 ```bash
 python3 tools/pipeline.py run --input-dir /input --out /app/work/tool_output.json
 ```
-**Output Mode (`work_draft`)**: Write diagnostics ONLY to `/app/work/tool_output.json` and author final visual/editorial deliverables directly in `/app/output/`.
+- **STRICT**: `output_mode` is `work_draft` — NEVER dump a toy SVG or stub into `/app/output/`.
 
-## Stage 3: Edge Cases & Guardrails
-- Mixed aspect ratios across panels
-- CJK + Latin font pairing
-- Never fabricate numbers, citations, DOIs, or unverified file paths.
-- Preserve exact `case_id` and disclose limitations honestly when evidence is incomplete.
+## Style Unification Blueprint
+1. **Inventory All Figures**: Inspect every input figure (`.png`/`.jpg`/`.svg`) and record dimensions, font sizes, colors, and axis ranges.
+2. **Define Canonical Style Spec**:
+   - Font: `DejaVu Sans` / `Noto Sans CJK SC`, title 12pt bold, axis labels 10.5pt, ticks 9pt.
+   - Palette: Okabe-Ito colorblind-safe (`#0072B2`, `#D55E00`, `#009E73`, `#CC79A7`, `#E69F00`).
+   - Line width: `2.0pt` data lines, `1.0pt` spines, `0.6pt` light-gray gridlines.
+3. **Call Image-Editing / Vector Redraw Model**: Check `environment/resources.yaml` for the environment's image-generation/editing model; pass each figure + canonical style spec.
+4. **Side-by-Side Visual QA**: Verify all output figures share identical typography, palette, and legend alignment with zero data distortion.
 
-## Stage 4: Pre-Delivery Contract Gate
+## Stage 3: Contract-Exact Delivery & Verification Gate
+1. Save the verified final raster image(s) to the exact paths required by `output_contract`, write concise modification notes, and assemble `/app/output/result.json` with exact `case_id`.
+2. Run:
 ```bash
 python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify_report.json
 ```
-Confirm `"passed": true` and all required auxiliary artifacts exist before finishing.
+Confirm `"passed": true` before finishing.

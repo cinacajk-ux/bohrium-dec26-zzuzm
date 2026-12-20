@@ -426,6 +426,8 @@ def main() -> int:
     ap.add_argument("--out-dir", default="/app/output")
     ap.add_argument("--plot-box", default=None, help="Override axis plot box x0,y0,x1,y1")
     ap.add_argument("--exclude-box", action="append", default=[], help="Mask box x0,y0,x1,y1 (repeatable)")
+    ap.add_argument("--x-cal", default=None, help="Optional 2-point X calibration px0:val0,px1:val1")
+    ap.add_argument("--y-cal", default=None, help="Optional 2-point Y calibration py0:val0,py1:val1")
     args = ap.parse_args()
 
     ov_box = _parse_box(args.plot_box) if args.plot_box else None

@@ -36,3 +36,9 @@ python3 tools/pipeline.py run --input-dir /input --out /app/output/result.json
 python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify_report.json
 ```
 Confirm `"passed": true` and all required auxiliary artifacts exist before finishing.
+
+## Domain Playbook & Native Office/SQLite Inspection
+- Read `config/domain_playbook.md` before executing.
+- For `.docx` / `.xlsx` / `.sqlite` inputs, inspect actual document paragraphs, sheets, and table schemas rather than relying on filenames.
+- For `cases/C0X/input.json` + `common/output-requirements.md`, satisfy every case-level and common output requirement.
+- **Pre-Delivery Rubric Check**: Verify 100% `output_contract` completeness, zero fabricated values/citations, and explicit limitation disclosure.

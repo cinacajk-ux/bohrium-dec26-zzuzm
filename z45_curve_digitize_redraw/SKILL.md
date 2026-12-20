@@ -1,37 +1,34 @@
 ---
 name: zzu-curve-digitize-redraw
-description: "Rule-engine and single-entry pipeline for 曲线图片数据恢复与可编辑矢量重绘 (challenge-c429b75d) using declarative rules.yaml and deterministic verification."
+description: "Digitize 2D line/bar scientific plot images (PNG/JPG) via digitize.py with visual axis/tick calibration, HSV+RGB series separation, data.csv (series,x,y), and editable <text> figure.svg."
 ---
 
 # 曲线图片数据恢复与可编辑矢量重绘 (`zzu-curve-digitize-redraw` / `challenge-c429b75d`)
 
 ## Role & Scope
-This skill implements a **Rule-Engine + Single-Entry Pipeline** (`config/rules.yaml` + `tools/pipeline.py`) for **曲线图片数据恢复与可编辑矢量重绘** (`challenge-c429b75d`).
-It is designed to deliver verifiable, contract-exact outputs grounded strictly in `/input` materials.
+Recover visually distinguishable 2D line/bar data from raster PNG/JPG plots into `data.csv` (`series,x,y`) and truly editable vector `figure.svg` (`<text>` + vector primitives, zero embedded raster).
 
-## Stage 1: Workspace Scan & Contract Discovery
+## Stage 1: Input & Meta Inspection
 1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan_manifest.json`.
-2. Inspect `/input/task.md`, `/input/case.json` (`output_contract.required_fields`), and `common/output-requirements.md` if present.
-3. Read `config/rules.yaml` for domain invariants and anti-fabrication guardrails.
+2. Inspect the input PNG/JPG visually and read `meta.json` (x/y ticks, scale `linear`/`log`/`fraction`, axis labels, series names/colors/chart_type).
 
-## Stage 2: Domain Rules & Execution
-- Run digitize.py <image> <meta.json> <out_dir> for data.csv (series,x,y) and editable <text> figure.svg
-- Inspect debug_overlay.png and override --plot-box/--exclude-box if needed
-- Never embed raster in SVG
-
-Run the single-entry pipeline:
+## Stage 2: Initial Digitization & Visual Calibration Loop
+1. Run the official positional CLI:
 ```bash
-python3 tools/pipeline.py run --input-dir /input --out /app/output/result.json
+python3 digitize.py <image_path> <meta_json_path> /app/output
 ```
-**Output Mode (`direct_output`)**: Write structured domain output to `/app/output/result.json` (plus any required CSV/SVG/JSON artifacts), then enrich with full reasoning.
-
-## Stage 3: Edge Cases & Guardrails
-- Pure CSS colors (#0000ff), log-Y/fraction-Y axes, inner legends, and gridlines
-- Never fabricate numbers, citations, DOIs, or unverified file paths.
-- Preserve exact `case_id` and disclose limitations honestly when evidence is incomplete.
-
-## Stage 4: Pre-Delivery Contract Gate
+2. **Mandatory Visual QA**: Inspect `/app/output/debug_overlay.png` (green detected `plot_box` + magenta sampled points) and `/app/output/figure_preview.png` against the input image!
+3. If the auto-detected axis box or an inner legend causes >2 px misalignment, measure exact axis spine pixels `(x0,y0,x1,y1)` and legend box, then re-run:
 ```bash
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify_report.json
+python3 digitize.py <image_path> <meta_json_path> /app/output --plot-box x0,y0,x1,y1 --exclude-box lx0,ly0,lx1,ly1
 ```
-Confirm `"passed": true` and all required auxiliary artifacts exist before finishing.
+
+## Stage 3: Contract & Editability Gate
+- Confirm `/app/output/data.csv` has fixed header `series,x,y` and all declared series.
+- Confirm `/app/output/figure.svg` contains `<text` elements and ZERO `data:image/` or `<image` tags.
+- Run `python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify_report.json`.
+
+## Stage 4: Edge Cases & Non-Fabrication Guardrails
+- Support linear X-axis and linear/log/fraction Y-axis; preserve exact series names and colors from meta.json.
+- Never embed the source PNG/JPG inside figure.svg; never fabricate lost raw measurements.
+- Disclose occluded/overlapping curve regions honestly in result.json limitations.
