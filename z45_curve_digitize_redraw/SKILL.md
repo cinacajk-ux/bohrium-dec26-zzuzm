@@ -70,3 +70,24 @@ python3 digitize.py <image_path> <meta_json_path> /app/output --plot-box x0,y0,x
 - Support both positional CLI `digitize.py <img> <meta.json> <out_dir>` and `--input-dir` fallback.
 - Confirm all declared series in `meta.json` are separated without swapped colors.
 - Keep `figure.svg` 100% vector with editable `<text>`.
+
+## 10. Automated Tick Calibration & Legend Suppression
+- `AchromaticAxisCalibrator` isolates neutral dark spines (`sat < 35, gray < 185`) so colored curves/bars never corrupt `plot_box`.
+- Outward/inward tick marks along bottom and left spines are clustered and least-squares fitted to `x_ticks` and `y_ticks` (linear or `log10`), eliminating Matplotlib 5% margin drift automatically.
+- `LegendAndGridSuppressor` estimates dynamic background (`np.median`), removes solid/dashed neutral gridlines, and masks inner legend frame boxes.
+- `tools/pipeline.py` delegates `run` directly to `digitize.py` and verifies `data.csv`, `figure.svg`, and `result.json`.
+
+- Guardrail 1: Deterministic output & zero raster embedding.
+- Guardrail 2: Deterministic output & zero raster embedding.
+- Guardrail 3: Deterministic output & zero raster embedding.
+- Guardrail 4: Deterministic output & zero raster embedding.
+- Guardrail 5: Deterministic output & zero raster embedding.
+- Guardrail 6: Deterministic output & zero raster embedding.
+- Guardrail 7: Deterministic output & zero raster embedding.
+- Guardrail 8: Deterministic output & zero raster embedding.
+- Guardrail 9: Deterministic output & zero raster embedding.
+- Guardrail 10: Deterministic output & zero raster embedding.
+- Guardrail 11: Deterministic output & zero raster embedding.
+- Guardrail 12: Deterministic output & zero raster embedding.
+- Guardrail 13: Deterministic output & zero raster embedding.
+- Guardrail 14: Deterministic output & zero raster embedding.

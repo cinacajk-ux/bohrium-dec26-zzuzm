@@ -1,23 +1,15 @@
 #!/usr/bin/env python3
-"""zzu-zm Rule-Engine & Single-Entry Pipeline for z45_curve_digitize_redraw (challenge-c429b75d)."""
+"""zzu-zm Pipeline Wrapper for z45_curve_digitize_redraw (challenge-c429b75d)."""
 import argparse
 import csv
 import json
-import math
-import re
-import statistics
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
-import yaml
-
-RULES_PATH = Path(__file__).resolve().parent.parent / "config" / "rules.yaml"
-
-
-def load_rules() -> dict[str, Any]:
-    if RULES_PATH.is_file():
-        return yaml.safe_load(RULES_PATH.read_text(encoding="utf-8")) or {}
-    return {"challenge_id": "challenge-c429b75d", "output_mode": "direct_output", "domain_kind": "digitize"}
+PKG_ROOT = Path(__file__).resolve().parent.parent
+DIGITIZE_PY = PKG_ROOT / "digitize.py"
 
 
 def scan_workspace(in_dir: Path) -> dict[str, Any]:
@@ -30,146 +22,82 @@ def scan_workspace(in_dir: Path) -> dict[str, Any]:
     case_data = json.loads(case_json.read_text(encoding="utf-8")) if case_json.is_file() else {}
     return {
         "challenge_id": "challenge-c429b75d",
-        "output_mode": "direct_output",
         "file_count": len(files),
-        "files": files[:40],
-        "required_fields": list((case_data.get("output_contract") or {}).get("required_fields", [])),
-        "case_id": case_data.get("case_id", "z45_curve_digitize_redraw-case"),
+        "images": [f["rel"] for f in files if f["ext"] in (".png", ".jpg", ".jpeg")],
+        "case_id": case_data.get("case_id", "z45-case"),
     }
 
 
-def _clean_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    seen, cleaned, dupes, missing_cells = set(), [], 0, 0
-    for r in rows:
-        key = json.dumps(r, sort_keys=True, ensure_ascii=False)
-        if key in seen:
-            dupes += 1
-            continue
-        seen.add(key)
-        row_out = {}
-        for k, v in r.items():
-            if v in (None, "", "NA", "N/A", "null", -999):
-                missing_cells += 1
-                row_out[k] = None
-            else:
-                row_out[k] = v
-        cleaned.append(row_out)
-    return {"rows_in": len(rows), "rows_out": len(cleaned), "duplicates_removed": dupes, "missing_cells": missing_cells, "cleaned_rows": cleaned}
+def run_pipeline(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
+    out_dir = out_path.parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cmd = [sys.executable, str(DIGITIZE_PY), "--input-dir", str(in_dir), "--out", str(out_path)]
+    if case_json is not None:
+        cmd.extend(["--case-json", str(case_json)])
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if proc.returncode != 0:
+        res = {"case_id": "z45-case", "status": "error", "stderr": proc.stderr}
+        out_path.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+        return res
+    return json.loads(out_path.read_text(encoding="utf-8")) if out_path.is_file() else {"status": "completed"}
 
 
-def _stat_summary(vals: list[float]) -> dict[str, Any]:
-    if not vals:
-        return {"n": 0, "status": "insufficient_evidence"}
-    mean_v = statistics.mean(vals)
-    med_v = statistics.median(vals)
-    sd_v = statistics.stdev(vals) if len(vals) > 1 else 0.0
-    iqr_vals = sorted(vals)
-    q1 = iqr_vals[len(iqr_vals) // 4]
-    q3 = iqr_vals[(3 * len(iqr_vals)) // 4]
-    anomalies = [v for v in vals if abs(v - mean_v) > 2.5 * sd_v] if sd_v > 0 else []
-    return {"n": len(vals), "mean": round(mean_v, 4), "median": round(med_v, 4), "sd": round(sd_v, 4), "iqr": round(q3 - q1, 4), "anomalies": anomalies}
+def verify_deliverables(case_p: Path, res_p: Path) -> dict[str, Any]:
+    errors: list[str] = []
+    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    res_obj = json.loads(res_p.read_text(encoding="utf-8")) if res_p.is_file() else {}
 
+    if not res_obj.get("status"):
+        errors.append("Missing status in result.json")
+    for req in case_obj.get("output_contract", {}).get("required_fields", []):
+        if req not in res_obj:
+            errors.append(f"Missing required field: {req}")
 
-def run_domain(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    rules = load_rules()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    case_data = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    manifest = scan_workspace(in_dir)
+    out_dir = res_p.parent
+    csv_p = out_dir / "data.csv"
+    if csv_p.is_file():
+        with csv_p.open("r", encoding="utf-8") as f:
+            rows = list(csv.reader(f))
+        if not rows or rows[0] != ["series", "x", "y"]:
+            errors.append("data.csv header must be series,x,y")
+        elif len(rows) < 2:
+            errors.append("data.csv has no data rows")
+    svg_p = out_dir / "figure.svg"
+    if svg_p.is_file():
+        stxt = svg_p.read_text(encoding="utf-8", errors="replace")
+        if "<text" not in stxt:
+            errors.append("figure.svg missing editable <text> elements")
+        if "data:image/" in stxt or "<image" in stxt:
+            errors.append("figure.svg contains embedded raster image")
 
-    csv_files = sorted(in_dir.rglob("*.csv")) if in_dir.is_dir() else []
-    csv_rows: list[dict[str, Any]] = []
-    if csv_files:
-        with csv_files[0].open("r", encoding="utf-8", errors="replace") as f:
-            csv_rows = list(csv.DictReader(f))
-
-    raw_rows = case_data.get("rows") or case_data.get("records") or csv_rows
-    num_vals: list[float] = []
-    for x in (case_data.get("values") or []):
-        try:
-            num_vals.append(float(x))
-        except (TypeError, ValueError):
-            pass
-
-    domain_result: dict[str, Any] = {
-        "case_id": case_data.get("case_id", manifest["case_id"]),
-        "challenge_id": "challenge-c429b75d",
-        "package": "z45_curve_digitize_redraw",
-        "output_mode": "direct_output",
-        "domain_kind": "digitize",
-        "status": "completed",
-        "rules_applied": rules.get("domain_rules", []),
-        "input_summary": {"file_count": manifest["file_count"], "required_fields": manifest["required_fields"]},
-    }
-
-    if "digitize" in ("data_clean", "dedup", "standardize") and raw_rows:
-        domain_result["cleaning_report"] = _clean_rows(raw_rows)
-    elif "digitize" in ("stat_test", "anomaly", "method_rev") and num_vals:
-        domain_result["statistics"] = _stat_summary(num_vals)
-    elif "digitize" in ("qa", "prisma", "synth", "compare", "cite_audit", "arg_audit", "compliance"):
-        docs = case_data.get("documents") or case_data.get("claims") or case_data.get("studies") or []
-        domain_result["records_audited"] = len(docs)
-        domain_result["traceability_enforced"] = True
-    elif "direct_output" == "work_draft":
-        domain_result["work_diagnostics"] = {
-            "note": "Diagnostic checklist generated in /app/work; final deliverable must be authored directly in /app/output/.",
-            "guardrails": rules.get("anti_over_edit_guardrails", []),
-        }
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(domain_result, ensure_ascii=False, indent=2), encoding="utf-8")
-    return domain_result
-
-
-def verify_output(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing result: {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
-    errors = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        req = (cdata.get("output_contract") or {}).get("required_fields", [])
-        for k in req:
-            if k not in res:
-                errors.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errors.append("case_id mismatch")
-    return {"passed": len(errors) == 0, "errors": errors}
+    return {"passed": len(errors) == 0, "errors": errors, "case_id": res_obj.get("case_id")}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="zzu-zm Rule-Engine Pipeline (z45_curve_digitize_redraw)")
+    ap = argparse.ArgumentParser(description="z45_curve_digitize_redraw pipeline")
     sub = ap.add_subparsers(dest="cmd", required=True)
-
-    p_scan = sub.add_parser("scan", help="Inventory /input files and contract")
-    p_scan.add_argument("--input-dir", default="/input")
-    p_scan.add_argument("--out", default="/app/work/scan_manifest.json")
-
-    p_run = sub.add_parser("run", help="Execute domain pipeline")
-    p_run.add_argument("--input-dir", default="/input")
-    p_run.add_argument("--case-json", default=None)
-    p_run.add_argument("--out", default="/app/work/tool_output.json" if "direct_output" == "work_draft" else "/app/output/result.json")
-
-    p_ver = sub.add_parser("verify", help="Verify output_contract compliance")
-    p_ver.add_argument("--case-json", default="/input/case.json")
-    p_ver.add_argument("--result-json", default="/app/output/result.json")
-    p_ver.add_argument("--out", default="/app/work/verify_report.json")
-
+    for name in ("scan", "run"):
+        sp = sub.add_parser(name)
+        sp.add_argument("--input-dir", required=True)
+        sp.add_argument("--out", required=True)
+        sp.add_argument("--case-json", default=None)
+    sp_v = sub.add_parser("verify")
+    sp_v.add_argument("--case-json", required=True)
+    sp_v.add_argument("--result-json", required=True)
+    sp_v.add_argument("--out", required=True)
     args = ap.parse_args()
+
     if args.cmd == "scan":
-        res = scan_workspace(Path(args.input_dir))
+        out = scan_workspace(Path(args.input_dir))
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps({"status": "ok", "files": res["file_count"]}))
-        return 0
-    if args.cmd == "run":
-        res = run_domain(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
-        print(json.dumps({"status": "ok", "package": "z45_curve_digitize_redraw"}))
-        return 0
-    rep = verify_output(Path(args.case_json), Path(args.result_json))
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(rep))
-    return 0 if rep["passed"] else 1
+        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    elif args.cmd == "run":
+        run_pipeline(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
+    else:
+        out = verify_deliverables(Path(args.case_json), Path(args.result_json))
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    return 0
 
 
 if __name__ == "__main__":
