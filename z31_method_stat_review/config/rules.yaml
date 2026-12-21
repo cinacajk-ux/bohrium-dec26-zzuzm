@@ -1,19 +1,2 @@
-challenge_id: challenge-9e7302fd
-package: z31_method_stat_review
-output_mode: direct_output
-domain_kind: method_rev
-domain_rules:
-- Audit statistical test appropriateness, power/sample size, and multiple-testing
-  correction
-- Check randomization/blinding and data-leakage risks
-- Provide actionable fixes
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Pseudo-replication in nested designs
-- Missing p-value adjustment
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
+version: '1.0'
+skill: zzu-method-stat-review

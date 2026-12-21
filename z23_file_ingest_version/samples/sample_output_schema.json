@@ -1,5 +1,7 @@
 {
-  "case_id": "z23_file_ingest_version-sample",
-  "status": "completed",
-  "challenge_id": "challenge-2bfd9194"
+  "case_id": "sample-23",
+  "status": "ok",
+  "result": {},
+  "evidence": [],
+  "uncertainties": []
 }

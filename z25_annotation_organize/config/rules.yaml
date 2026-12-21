@@ -1,18 +1,2 @@
-challenge_id: challenge-c050aaed
-package: z25_annotation_organize
-output_mode: direct_output
-domain_kind: annotate
-domain_rules:
-- Preserve exact quote-to-page/paragraph anchor backlinks
-- Normalize taxonomy tags across documents
-- Separate direct quotes from reader commentary
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Unanchored free-text notes
-- Multi-page spanning quotes
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
+version: '1.0'
+skill: zzu-annotation-organize

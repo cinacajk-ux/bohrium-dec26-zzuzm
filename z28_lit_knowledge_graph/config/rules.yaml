@@ -1,18 +1,2 @@
-challenge_id: product-arena-10-760d1a0b
-package: z28_lit_knowledge_graph
-output_mode: direct_output
-domain_kind: kg
-domain_rules:
-- Normalize entity types and relation predicates
-- Attach provenance edge attributes (source_id, confidence, quote)
-- Detect contradictory edges
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Coreference across sections
-- N-ary relations requiring reification
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
+version: '1.0'
+skill: zzu-lit-knowledge-graph

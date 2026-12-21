@@ -1,5 +1,7 @@
 {
-  "case_id": "z32_citation_fact_audit-sample",
-  "status": "completed",
-  "challenge_id": "challenge-cbe96f01"
+  "case_id": "sample-32",
+  "status": "ok",
+  "orphan_citations": [],
+  "evidence": [],
+  "uncertainties": []
 }

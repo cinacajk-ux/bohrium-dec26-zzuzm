@@ -1,4 +1,7 @@
 {
-  "case_id": "z33_academic_compliance-sample",
-  "challenge_id": "challenge-de9f0708"
+  "case_id": "sample-33",
+  "status": "ok",
+  "pii_hits": [],
+  "evidence": [],
+  "uncertainties": []
 }

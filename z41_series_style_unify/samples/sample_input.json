@@ -1,4 +1,7 @@
 {
-  "case_id": "z41_series_style_unify-sample",
-  "challenge_id": "challenge-c6011c12"
+  "case_id": "sample-41",
+  "status": "ok",
+  "aspect_mismatch": false,
+  "evidence": [],
+  "uncertainties": []
 }

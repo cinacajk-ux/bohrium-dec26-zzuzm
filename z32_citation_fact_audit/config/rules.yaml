@@ -1,18 +1,2 @@
-challenge_id: challenge-cbe96f01
-package: z32_citation_fact_audit
-output_mode: direct_output
-domain_kind: cite_audit
-domain_rules:
-- Verify every in-text citation against reference list and source facts
-- Flag misattributed claims, swapped numbers, or orphan citations
-- Never fabricate missing DOIs
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Secondary citations misrepresenting primary paper
-- Year/author mismatches
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
+version: '1.0'
+skill: zzu-citation-fact-audit
