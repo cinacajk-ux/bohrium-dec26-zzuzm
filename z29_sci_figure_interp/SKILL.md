@@ -84,3 +84,8 @@ Case: LSV polarization curve (`fig1_lsv.png`, 1200x800) comparing NiFe-LDH and P
 3. Every claim tagged with `图中直接可读`, `合理推断`, or `无法确定`.
 4. Unprovided figures listed in `missing_visual_gaps` without fabrication.
 5. `verify` printed `passed: true`.
+
+## 8. Subpanel-by-Subpanel Visual & Table Cross-Check
+- Inventory EVERY subpanel `(a)-(f)`, inset, scale bar, error bar, significance star (`*`/`**`/`***`/`ns`), and legend item, plus EVERY companion table file.
+- Cross-check figure axis units (`mV` vs `V`, `log10` vs linear, dual Y-axis) against companion tables before writing findings.
+- Tag every value strictly as `图中直接可读` (exact tick/table), `合理推断` (with ±visual tolerance), or `无法确定` (occluded/missing figure gap).

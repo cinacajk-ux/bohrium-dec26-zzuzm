@@ -90,3 +90,8 @@ Target `E02`: *"In this context, it is worth noting that the proposed ultrasonic
 - Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
 - Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
 - Confirm all locked spans and required negative/design boundaries remain intact.
+
+## 9. De-AI Transformation & Keep-as-Is Gate
+- **Keep-as-Is Gate**: If a numbered target (`E01`–`E08`) already states the technical route, boundary, and unexecuted status clearly without hollow AI clichés, preserve it verbatim and document the rationale in the fidelity table.
+- **8-Defect Structural Rewrite**: Eliminate hollow transitions (*pivotal*, *delve*, *notably*, "值得注意的是", "显而易见"), triple-parallel bloat, nominalized verbosity, and mechanical signposting by restructuring into direct subject-verb-object claims.
+- **Strict Fidelity Lock**: 100% of numbers, units, citation anchors, planned/unexecuted markers (`拟`/`计划`/`proposed`), and causal strength must remain invariant.

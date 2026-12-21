@@ -74,3 +74,8 @@ Require `"passed": true`.
 - **C01 (Materials Old Table Audit)**: `T002` ("BET Surface Area" / "BET比表面积") and `T002b` ("bet surface area") normalize to `"bet surface area"`; `audit_library` merges `T002b` into `T002` and records `merged_into: T002`. An old note `"Overpotential"` without `source_id` is routed to `pending-verification.json` with `reason: no verifiable source evidence`.
 - **C02 (Offline Build)**: `brief.json` lists 6 electrochemistry topics (`Overpotential`, `Tafel Slope`, `Charge-Transfer Resistance`, ...). `build_from_cards` parses `source-cards/M003.md` and `M007.md`, attaches verbatim quotes + locators, and sets `offline_only: true`.
 - **C03 (Maintenance)**: `change-requests.json` requests verifying `Pore Volume` (`T006`), merging duplicates, checking `Pore Width Boundary` (`2 nm / 50 nm` IUPAC), and adding `Hysteresis Loop` while noting missing full-text PDFs. Every request gets an explicit entry in `changes.json` with `stable_ids: true`.
+
+## 3. C01 / C02 / C03 Output Contract & Edge-Case Playbook
+- **C01 Audit**: Normalize case/hyphens/spaces to flag duplicates, route doubtful pairs & unsourced notes to `pending_verification` with explicit rationale.
+- **C02 New Library**: Extract 6 concept topics from local source cards with verbatim excerpt + locator + `usage_boundary` + honest offline search-scope disclosure.
+- **C03 Maintenance**: Handle all 6 requests: pore-volume verification, duplicate merge (`status: merged`, `merged_into`, stable IDs), dual entries from one paper, IUPAC pore-width boundaries (`< 2 nm` micropore, `2–50 nm` mesopore, `> 50 nm` macropore), hysteresis-loop triage, and missing full-text limitation.

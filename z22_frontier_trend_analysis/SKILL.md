@@ -82,3 +82,7 @@ Inspect `/app/work/diag.json` to verify:
 ## 13. Reproducibility & Auditability
 - Every run records deterministic counts, provenance tags, and gap classifications under `/app/work/`.
 - Never alter raw input files; always validate `/app/output/result.json` with the package verification command.
+
+## 8. Bibliometric Trend Taxonomy & Evidence Anchor Gate
+- Compute **CAGR**, **3-year citation velocity**, and **burst/inflection-point** years strictly from the provided corpus counts.
+- Classify topics into `Emerging`, `Accelerating`, `Mature`, or `Declining` using explicit numeric thresholds, and anchor every trend claim to exact corpus counts/years with zero external speculation.
