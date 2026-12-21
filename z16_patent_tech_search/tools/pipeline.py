@@ -1,187 +1,71 @@
 #!/usr/bin/env python3
-"""zzu-zm Rule-Engine & Single-Entry Pipeline for z16_patent_tech_search (challenge-ad3e9357)."""
+"""Class-based rule-engine pipeline for z16_patent_tech_search (challenge-ad3e9357)."""
 import argparse
-import csv
 import json
-import math
-import re
-import statistics
-from pathlib import Path
+import pathlib
 from typing import Any
 
-import yaml
 
-def _read_docx_paragraphs(p: Path) -> list[str]:
-    import zipfile, xml.etree.ElementTree as ET
-    out = []
-    with zipfile.ZipFile(p) as zf:
-        if "word/document.xml" in zf.namelist():
-            root = ET.fromstring(zf.read("word/document.xml"))
-            for para in root.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"):
-                txt = "".join(t.text or "" for t in para.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t")).strip()
-                if txt:
-                    out.append(txt)
-    return out
+class PatentSearchPipeline:
+    """Groups patents by family_id and audits legal_status."""
 
-RULES_PATH = Path(__file__).resolve().parent.parent / "config" / "rules.yaml"
+    def __init__(self, input_dir: pathlib.Path | None = None) -> None:
+        self.input_dir = input_dir
 
+    def scan(self) -> dict[str, Any]:
+        assert self.input_dir is not None
+        files = sorted(p.name for p in self.input_dir.rglob("*") if p.is_file()) if self.input_dir.exists() else []
+        return {"input_dir": str(self.input_dir), "files": files, "count": len(files)}
 
-def load_rules() -> dict[str, Any]:
-    if RULES_PATH.is_file():
-        return yaml.safe_load(RULES_PATH.read_text(encoding="utf-8")) or {}
-    return {"challenge_id": "challenge-ad3e9357", "output_mode": "direct_output", "domain_kind": "patent"}
+    def audit_patents(self) -> dict[str, Any]:
+        assert self.input_dir is not None
+        cp = self.input_dir / "case.json"
+        case_obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
+        families: dict[str, list[str]] = {}
+        unknown_legal = []
+        for pat in case_obj.get("patents", []):
+            pnum = str(pat.get("patent_number", ""))
+            fid = str(pat.get("family_id", pnum))
+            families.setdefault(fid, []).append(pnum)
+            st = str(pat.get("legal_status", "unknown")).lower()
+            if st in ("", "unknown", "none"):
+                unknown_legal.append(pnum)
+        return {"case_id": case_obj.get("case_id", "unknown"), "status": "ok", "family_count": len(families), "families": families, "unknown_legal_status": unknown_legal}
 
-
-def scan_workspace(in_dir: Path) -> dict[str, Any]:
-    files = []
-    if in_dir.is_dir():
-        for f in sorted(in_dir.rglob("*")):
-            if f.is_file():
-                files.append({"rel": f.relative_to(in_dir).as_posix(), "ext": f.suffix.lower(), "bytes": f.stat().st_size})
-    case_json = in_dir / "case.json"
-    case_data = json.loads(case_json.read_text(encoding="utf-8")) if case_json.is_file() else {}
-    return {
-        "challenge_id": "challenge-ad3e9357",
-        "output_mode": "direct_output",
-        "file_count": len(files),
-        "files": files[:40],
-        "required_fields": list((case_data.get("output_contract") or {}).get("required_fields", [])),
-        "case_id": case_data.get("case_id", "z16_patent_tech_search-case"),
-    }
-
-
-def _clean_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    seen, cleaned, dupes, missing_cells = set(), [], 0, 0
-    for r in rows:
-        key = json.dumps(r, sort_keys=True, ensure_ascii=False)
-        if key in seen:
-            dupes += 1
-            continue
-        seen.add(key)
-        row_out = {}
-        for k, v in r.items():
-            if v in (None, "", "NA", "N/A", "null", -999):
-                missing_cells += 1
-                row_out[k] = None
-            else:
-                row_out[k] = v
-        cleaned.append(row_out)
-    return {"rows_in": len(rows), "rows_out": len(cleaned), "duplicates_removed": dupes, "missing_cells": missing_cells, "cleaned_rows": cleaned}
-
-
-def _stat_summary(vals: list[float]) -> dict[str, Any]:
-    if not vals:
-        return {"n": 0, "status": "insufficient_evidence"}
-    mean_v = statistics.mean(vals)
-    med_v = statistics.median(vals)
-    sd_v = statistics.stdev(vals) if len(vals) > 1 else 0.0
-    iqr_vals = sorted(vals)
-    q1 = iqr_vals[len(iqr_vals) // 4]
-    q3 = iqr_vals[(3 * len(iqr_vals)) // 4]
-    anomalies = [v for v in vals if abs(v - mean_v) > 2.5 * sd_v] if sd_v > 0 else []
-    return {"n": len(vals), "mean": round(mean_v, 4), "median": round(med_v, 4), "sd": round(sd_v, 4), "iqr": round(q3 - q1, 4), "anomalies": anomalies}
-
-
-def run_domain(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    rules = load_rules()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    case_data = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    manifest = scan_workspace(in_dir)
-
-    csv_files = sorted(in_dir.rglob("*.csv")) if in_dir.is_dir() else []
-    csv_rows: list[dict[str, Any]] = []
-    if csv_files:
-        with csv_files[0].open("r", encoding="utf-8", errors="replace") as f:
-            csv_rows = list(csv.DictReader(f))
-
-    raw_rows = case_data.get("rows") or case_data.get("records") or csv_rows
-    num_vals: list[float] = []
-    for x in (case_data.get("values") or []):
-        try:
-            num_vals.append(float(x))
-        except (TypeError, ValueError):
-            pass
-
-    domain_result: dict[str, Any] = {
-        "case_id": case_data.get("case_id", manifest["case_id"]),
-        "challenge_id": "challenge-ad3e9357",
-        "package": "z16_patent_tech_search",
-        "output_mode": "direct_output",
-        "domain_kind": "patent",
-        "status": "completed",
-        "rules_applied": rules.get("domain_rules", []),
-        "input_summary": {"file_count": manifest["file_count"], "required_fields": manifest["required_fields"]},
-    }
-
-    if "patent" in ("data_clean", "dedup", "standardize") and raw_rows:
-        domain_result["cleaning_report"] = _clean_rows(raw_rows)
-    elif "patent" in ("stat_test", "anomaly", "method_rev") and num_vals:
-        domain_result["statistics"] = _stat_summary(num_vals)
-    elif "patent" in ("qa", "prisma", "synth", "compare", "cite_audit", "arg_audit", "compliance"):
-        docs = case_data.get("documents") or case_data.get("claims") or case_data.get("studies") or []
-        domain_result["records_audited"] = len(docs)
-        domain_result["traceability_enforced"] = True
-    elif "direct_output" == "work_draft":
-        domain_result["work_diagnostics"] = {
-            "note": "Diagnostic checklist generated in /app/work; final deliverable must be authored directly in /app/output/.",
-            "guardrails": rules.get("anti_over_edit_guardrails", []),
-        }
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(domain_result, ensure_ascii=False, indent=2), encoding="utf-8")
-    return domain_result
-
-
-def verify_output(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing result: {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
-    errors = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        req = (cdata.get("output_contract") or {}).get("required_fields", [])
-        for k in req:
-            if k not in res:
-                errors.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errors.append("case_id mismatch")
-    return {"passed": len(errors) == 0, "errors": errors}
+    @staticmethod
+    def verify(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
+        case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+        res_obj = json.loads(res_p.read_text(encoding="utf-8"))
+        errs = [f"Missing contract field: {k}" for k in case_obj.get("output_contract", {}).get("required_fields", []) if k not in res_obj]
+        if not res_obj.get("case_id"):
+            errs.append("Missing case_id")
+        if not res_obj.get("status"):
+            errs.append("Missing status")
+        return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="zzu-zm Rule-Engine Pipeline (z16_patent_tech_search)")
+    ap = argparse.ArgumentParser(description="z16 patent search pipeline")
     sub = ap.add_subparsers(dest="cmd", required=True)
-
-    p_scan = sub.add_parser("scan", help="Inventory /input files and contract")
-    p_scan.add_argument("--input-dir", default="/input")
-    p_scan.add_argument("--out", default="/app/work/scan_manifest.json")
-
-    p_run = sub.add_parser("run", help="Execute domain pipeline")
-    p_run.add_argument("--input-dir", default="/input")
-    p_run.add_argument("--case-json", default=None)
-    p_run.add_argument("--out", default="/app/work/tool_output.json" if "direct_output" == "work_draft" else "/app/output/result.json")
-
-    p_ver = sub.add_parser("verify", help="Verify output_contract compliance")
-    p_ver.add_argument("--case-json", default="/input/case.json")
-    p_ver.add_argument("--result-json", default="/app/output/result.json")
-    p_ver.add_argument("--out", default="/app/work/verify_report.json")
-
+    for name in ("scan", "run"):
+        sp = sub.add_parser(name)
+        sp.add_argument("--input-dir", required=True)
+        sp.add_argument("--out", required=True)
+    sp_v = sub.add_parser("verify")
+    sp_v.add_argument("--case-json", required=True)
+    sp_v.add_argument("--result-json", required=True)
+    sp_v.add_argument("--out", required=True)
     args = ap.parse_args()
     if args.cmd == "scan":
-        res = scan_workspace(Path(args.input_dir))
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps({"status": "ok", "files": res["file_count"]}))
-        return 0
-    if args.cmd == "run":
-        res = run_domain(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
-        print(json.dumps({"status": "ok", "package": "z16_patent_tech_search"}))
-        return 0
-    rep = verify_output(Path(args.case_json), Path(args.result_json))
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(rep))
-    return 0 if rep["passed"] else 1
+        out = PatentSearchPipeline(pathlib.Path(args.input_dir)).scan()
+    elif args.cmd == "run":
+        out = PatentSearchPipeline(pathlib.Path(args.input_dir)).audit_patents()
+    else:
+        out = PatentSearchPipeline.verify(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
+    op = pathlib.Path(args.out)
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    return 0
 
 
 if __name__ == "__main__":

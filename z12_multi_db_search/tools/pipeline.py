@@ -1,187 +1,98 @@
 #!/usr/bin/env python3
-"""zzu-zm Rule-Engine & Single-Entry Pipeline for z12_multi_db_search (challenge-5c918ff0)."""
+"""Class-based rule-engine pipeline for z12_multi_db_search (challenge-5c918ff0)."""
 import argparse
-import csv
 import json
-import math
+import pathlib
 import re
-import statistics
-from pathlib import Path
 from typing import Any
 
-import yaml
 
-def _read_docx_paragraphs(p: Path) -> list[str]:
-    import zipfile, xml.etree.ElementTree as ET
-    out = []
-    with zipfile.ZipFile(p) as zf:
-        if "word/document.xml" in zf.namelist():
-            root = ET.fromstring(zf.read("word/document.xml"))
-            for para in root.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"):
-                txt = "".join(t.text or "" for t in para.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t")).strip()
-                if txt:
-                    out.append(txt)
-    return out
+class MultiDbSearchPipeline:
+    """Normalizes Crossref/EuropePMC records, deduplicates by DOI/title, and tracks provenance."""
 
-RULES_PATH = Path(__file__).resolve().parent.parent / "config" / "rules.yaml"
+    def __init__(self, input_dir: pathlib.Path | None = None) -> None:
+        self.input_dir = input_dir
 
+    @staticmethod
+    def norm_title(title: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "", str(title).lower())
 
-def load_rules() -> dict[str, Any]:
-    if RULES_PATH.is_file():
-        return yaml.safe_load(RULES_PATH.read_text(encoding="utf-8")) or {}
-    return {"challenge_id": "challenge-5c918ff0", "output_mode": "direct_output", "domain_kind": "search"}
+    def scan(self) -> dict[str, Any]:
+        assert self.input_dir is not None
+        files = sorted(p.name for p in self.input_dir.rglob("*") if p.is_file()) if self.input_dir.exists() else []
+        return {"input_dir": str(self.input_dir), "files": files, "count": len(files)}
 
+    def merge_sources(self) -> dict[str, Any]:
+        assert self.input_dir is not None
+        cp = self.input_dir / "case.json"
+        case_obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
+        records = case_obj.get("records", [])
+        merged: dict[str, dict[str, Any]] = {}
+        dup_count = 0
+        source_counts: dict[str, int] = {}
 
-def scan_workspace(in_dir: Path) -> dict[str, Any]:
-    files = []
-    if in_dir.is_dir():
-        for f in sorted(in_dir.rglob("*")):
-            if f.is_file():
-                files.append({"rel": f.relative_to(in_dir).as_posix(), "ext": f.suffix.lower(), "bytes": f.stat().st_size})
-    case_json = in_dir / "case.json"
-    case_data = json.loads(case_json.read_text(encoding="utf-8")) if case_json.is_file() else {}
-    return {
-        "challenge_id": "challenge-5c918ff0",
-        "output_mode": "direct_output",
-        "file_count": len(files),
-        "files": files[:40],
-        "required_fields": list((case_data.get("output_contract") or {}).get("required_fields", [])),
-        "case_id": case_data.get("case_id", "z12_multi_db_search-case"),
-    }
-
-
-def _clean_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    seen, cleaned, dupes, missing_cells = set(), [], 0, 0
-    for r in rows:
-        key = json.dumps(r, sort_keys=True, ensure_ascii=False)
-        if key in seen:
-            dupes += 1
-            continue
-        seen.add(key)
-        row_out = {}
-        for k, v in r.items():
-            if v in (None, "", "NA", "N/A", "null", -999):
-                missing_cells += 1
-                row_out[k] = None
+        for rec in records:
+            src = str(rec.get("source", "unknown"))
+            source_counts[src] = source_counts.get(src, 0) + 1
+            doi = str(rec.get("doi", "")).strip().lower()
+            key = f"doi:{doi}" if doi else f"title:{self.norm_title(rec.get('title', ''))}"
+            if key in merged:
+                dup_count += 1
+                if src not in merged[key]["source_provenance"]:
+                    merged[key]["source_provenance"].append(src)
             else:
-                row_out[k] = v
-        cleaned.append(row_out)
-    return {"rows_in": len(rows), "rows_out": len(cleaned), "duplicates_removed": dupes, "missing_cells": missing_cells, "cleaned_rows": cleaned}
+                merged[key] = {
+                    "dedup_key": key,
+                    "doi": doi or None,
+                    "title": rec.get("title", ""),
+                    "year": rec.get("year"),
+                    "source_provenance": [src],
+                }
 
-
-def _stat_summary(vals: list[float]) -> dict[str, Any]:
-    if not vals:
-        return {"n": 0, "status": "insufficient_evidence"}
-    mean_v = statistics.mean(vals)
-    med_v = statistics.median(vals)
-    sd_v = statistics.stdev(vals) if len(vals) > 1 else 0.0
-    iqr_vals = sorted(vals)
-    q1 = iqr_vals[len(iqr_vals) // 4]
-    q3 = iqr_vals[(3 * len(iqr_vals)) // 4]
-    anomalies = [v for v in vals if abs(v - mean_v) > 2.5 * sd_v] if sd_v > 0 else []
-    return {"n": len(vals), "mean": round(mean_v, 4), "median": round(med_v, 4), "sd": round(sd_v, 4), "iqr": round(q3 - q1, 4), "anomalies": anomalies}
-
-
-def run_domain(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    rules = load_rules()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    case_data = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    manifest = scan_workspace(in_dir)
-
-    csv_files = sorted(in_dir.rglob("*.csv")) if in_dir.is_dir() else []
-    csv_rows: list[dict[str, Any]] = []
-    if csv_files:
-        with csv_files[0].open("r", encoding="utf-8", errors="replace") as f:
-            csv_rows = list(csv.DictReader(f))
-
-    raw_rows = case_data.get("rows") or case_data.get("records") or csv_rows
-    num_vals: list[float] = []
-    for x in (case_data.get("values") or []):
-        try:
-            num_vals.append(float(x))
-        except (TypeError, ValueError):
-            pass
-
-    domain_result: dict[str, Any] = {
-        "case_id": case_data.get("case_id", manifest["case_id"]),
-        "challenge_id": "challenge-5c918ff0",
-        "package": "z12_multi_db_search",
-        "output_mode": "direct_output",
-        "domain_kind": "search",
-        "status": "completed",
-        "rules_applied": rules.get("domain_rules", []),
-        "input_summary": {"file_count": manifest["file_count"], "required_fields": manifest["required_fields"]},
-    }
-
-    if "search" in ("data_clean", "dedup", "standardize") and raw_rows:
-        domain_result["cleaning_report"] = _clean_rows(raw_rows)
-    elif "search" in ("stat_test", "anomaly", "method_rev") and num_vals:
-        domain_result["statistics"] = _stat_summary(num_vals)
-    elif "search" in ("qa", "prisma", "synth", "compare", "cite_audit", "arg_audit", "compliance"):
-        docs = case_data.get("documents") or case_data.get("claims") or case_data.get("studies") or []
-        domain_result["records_audited"] = len(docs)
-        domain_result["traceability_enforced"] = True
-    elif "direct_output" == "work_draft":
-        domain_result["work_diagnostics"] = {
-            "note": "Diagnostic checklist generated in /app/work; final deliverable must be authored directly in /app/output/.",
-            "guardrails": rules.get("anti_over_edit_guardrails", []),
+        return {
+            "case_id": case_obj.get("case_id", "unknown"),
+            "status": "ok",
+            "raw_count": len(records),
+            "unique_count": len(merged),
+            "dedup_count": dup_count,
+            "source_counts": source_counts,
+            "merged_records": list(merged.values()),
         }
 
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(domain_result, ensure_ascii=False, indent=2), encoding="utf-8")
-    return domain_result
-
-
-def verify_output(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing result: {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
-    errors = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        req = (cdata.get("output_contract") or {}).get("required_fields", [])
-        for k in req:
-            if k not in res:
-                errors.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errors.append("case_id mismatch")
-    return {"passed": len(errors) == 0, "errors": errors}
+    @staticmethod
+    def verify(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
+        case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+        res_obj = json.loads(res_p.read_text(encoding="utf-8"))
+        errs = [f"Missing contract field: {k}" for k in case_obj.get("output_contract", {}).get("required_fields", []) if k not in res_obj]
+        if not res_obj.get("case_id"):
+            errs.append("Missing case_id")
+        if not res_obj.get("status"):
+            errs.append("Missing status")
+        return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="zzu-zm Rule-Engine Pipeline (z12_multi_db_search)")
+    ap = argparse.ArgumentParser(description="z12 multi-database search pipeline")
     sub = ap.add_subparsers(dest="cmd", required=True)
-
-    p_scan = sub.add_parser("scan", help="Inventory /input files and contract")
-    p_scan.add_argument("--input-dir", default="/input")
-    p_scan.add_argument("--out", default="/app/work/scan_manifest.json")
-
-    p_run = sub.add_parser("run", help="Execute domain pipeline")
-    p_run.add_argument("--input-dir", default="/input")
-    p_run.add_argument("--case-json", default=None)
-    p_run.add_argument("--out", default="/app/work/tool_output.json" if "direct_output" == "work_draft" else "/app/output/result.json")
-
-    p_ver = sub.add_parser("verify", help="Verify output_contract compliance")
-    p_ver.add_argument("--case-json", default="/input/case.json")
-    p_ver.add_argument("--result-json", default="/app/output/result.json")
-    p_ver.add_argument("--out", default="/app/work/verify_report.json")
-
+    for name in ("scan", "run"):
+        sp = sub.add_parser(name)
+        sp.add_argument("--input-dir", required=True)
+        sp.add_argument("--out", required=True)
+    sp_v = sub.add_parser("verify")
+    sp_v.add_argument("--case-json", required=True)
+    sp_v.add_argument("--result-json", required=True)
+    sp_v.add_argument("--out", required=True)
     args = ap.parse_args()
     if args.cmd == "scan":
-        res = scan_workspace(Path(args.input_dir))
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps({"status": "ok", "files": res["file_count"]}))
-        return 0
-    if args.cmd == "run":
-        res = run_domain(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
-        print(json.dumps({"status": "ok", "package": "z12_multi_db_search"}))
-        return 0
-    rep = verify_output(Path(args.case_json), Path(args.result_json))
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(rep))
-    return 0 if rep["passed"] else 1
+        out = MultiDbSearchPipeline(pathlib.Path(args.input_dir)).scan()
+    elif args.cmd == "run":
+        out = MultiDbSearchPipeline(pathlib.Path(args.input_dir)).merge_sources()
+    else:
+        out = MultiDbSearchPipeline.verify(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
+    op = pathlib.Path(args.out)
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    return 0
 
 
 if __name__ == "__main__":

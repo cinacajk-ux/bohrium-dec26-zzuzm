@@ -1,19 +1,2 @@
-challenge_id: challenge-51977f9b
-package: z19_systematic_review
-output_mode: direct_output
-domain_kind: prisma
-domain_rules:
-- 'Enforce PRISMA count arithmetic: identified - duplicates == screened == excluded
-  + full_text'
-- Apply PICO screening criteria
-- Never silently drop records
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Unresolved screening ties flagged for dual review
-- Missing full-text PDFs
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
+version: '1.0'
+skill: zzu-systematic-review

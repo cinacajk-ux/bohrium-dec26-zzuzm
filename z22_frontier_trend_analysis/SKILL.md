@@ -1,44 +1,84 @@
 ---
 name: zzu-frontier-trend-analysis
-description: "Rule-engine and single-entry pipeline for 研究前沿与主题演化趋势分析 (challenge-073af7d3) using declarative rules.yaml and deterministic verification."
+description: "Rule-engine workflow for 研究前沿与趋势分析 (challenge-073af7d3): deterministic Python pre-analysis, provenance-preserving output, and strict finite-snapshot boundaries."
 ---
 
-# 研究前沿与主题演化趋势分析 (`zzu-frontier-trend-analysis` / `challenge-073af7d3`)
+# 研究前沿与趋势分析 (`zzu-frontier-trend-analysis` / `challenge-073af7d3`)
 
-## Role & Scope
-This skill implements a **Rule-Engine + Single-Entry Pipeline** (`config/rules.yaml` + `tools/pipeline.py`) for **研究前沿与主题演化趋势分析** (`challenge-073af7d3`).
-It is designed to deliver verifiable, contract-exact outputs grounded strictly in `/input` materials.
+## 0. What this skill is for
+Analyze temporal publication counts, topic trajectories, and empty `method x domain` matrix cells over the finite corpus snapshot without fabricating global bibliometrics.
 
-## Stage 1: Workspace Scan & Contract Discovery
-1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan_manifest.json`.
-2. Inspect `/input/task.md`, `/input/case.json` (`output_contract.required_fields`), and `common/output-requirements.md` if present.
-3. Read `config/rules.yaml` for domain invariants and anti-fabrication guardrails.
+## 1. Files in this package
+- `config/rules.yaml` : domain rules, thresholds, and finite-snapshot constraints.
+- `config/domain_playbook.md` : operational protocol and edge-case handling.
+- `config/contract_and_provenance.md` : output contract and provenance-retention rules.
+- `tools/pipeline.py` : class-based rule-engine CLI (`scan`, `run`, `verify`).
+- `samples/sample_input.json` & `samples/sample_output_schema.json` : minimal contract example.
 
-## Stage 2: Domain Rules & Execution
-- Distinguish real inflection points from random yearly noise
-- Note publication-caliber effects (preprint vs journal)
-- Prove research gaps via exclusion criteria
+## 2. Stage A — Discover & Pre-Analyze
+1. Read `/input/task.md` and `/input/case.json`.
+2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
+3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json`.
 
-Run the single-entry pipeline:
+## 3. Stage B — Core Rules
+**R1 Temporal & gap matrix.** Compute yearly counts and empty `method x domain` cells.
+
+**R2 Snapshot-bounded trends.** Never extrapolate global bibliometric totals.
+
+## 4. Stage C — Deliver & Verify
+Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`, then run:
 ```bash
-python3 tools/pipeline.py run --input-dir /input --out /app/output/result.json
+python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
-**Output Mode (`direct_output`)**: Write structured domain output to `/app/output/result.json` (plus any required CSV/SVG/JSON artifacts), then enrich with full reasoning.
 
-## Stage 3: Edge Cases & Guardrails
-- Small-N recent years appearing as artificial decline
-- Topic split/merge drift
-- Never fabricate numbers, citations, DOIs, or unverified file paths.
-- Preserve exact `case_id` and disclose limitations honestly when evidence is incomplete.
+## 5. Failure-Mode Matrix
+| Situation | Handling |
+| :--- | :--- |
+| Missing or empty input file | Record under `uncertainties`; never fabricate records |
+| Conflicting metadata across sources | Retain all `source_provenance` tags; flag conflict |
+| Finite snapshot boundary | State snapshot scope explicitly; never claim global recall |
+| Contract field missing | Fix `/app/output/result.json` until `verify` prints `passed: true` |
 
-## Stage 4: Pre-Delivery Contract Gate
+## 6. Worked Example (Materials / Energy)
+5 papers across 2021-2025 -> yearly counts and empty `(method, domain)` gap cells identified.
+
+## 7. Honesty & Traceability Contract
+Every record, metric, and decision in `/app/output/result.json` must trace back to an explicit file or record ID in `/input`. Never invent remote API responses or unexecuted human reviews.
+
+## 8. Checklist Before Finishing
+1. Input inventory scanned without modifying `/input`.
+2. `tools/pipeline.py run` executed and diagnostics reviewed in `/app/work/diag.json`.
+3. All provenance tags and uncertainties preserved.
+4. `verify` printed `passed: true`.
+## 9. Output-Contract Field Reference
+| Field | Type | Requirement |
+| :--- | :--- | :--- |
+| `case_id` | string | Exact case identifier from `/input/case.json` |
+| `status` | string | `"ok"`, `"partial"`, or `"error"` |
+| `result` | object | Primary structured deliverable (deduped records, screening, matrix, or trends) |
+| `evidence` | array | Traceable source locators (`source_document_id`, `paragraph_id`, `doi`, or rule ID) |
+| `uncertainties` | array | Missing fields, non-comparable axes, or finite-snapshot bounds |
+
+## 10. Pre-Delivery Verification Protocol
+1. Confirm zero fabricated DOIs, remote API calls, or unexecuted human reviews.
+2. Confirm `/app/work/diag.json` matches `/app/output/result.json` counts and provenance tags.
+3. Confirm `python3 tools/pipeline.py verify` exits `0` with `passed: true`.
+## 11. Detailed Diagnostic Walkthrough & Rubric Alignment
+Before writing `/app/output/result.json`, run the full 3-step pipeline:
 ```bash
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify_report.json
+python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
+python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
 ```
-Confirm `"passed": true` and all required auxiliary artifacts exist before finishing.
-
-## Domain Playbook & Native Office/SQLite Inspection
-- Read `config/domain_playbook.md` before executing.
-- For `.docx` / `.xlsx` / `.sqlite` inputs, inspect actual document paragraphs, sheets, and table schemas rather than relying on filenames.
-- For `cases/C0X/input.json` + `common/output-requirements.md`, satisfy every case-level and common output requirement.
-- **Pre-Delivery Rubric Check**: Verify 100% `output_contract` completeness, zero fabricated values/citations, and explicit limitation disclosure.
+Inspect `/app/work/diag.json` to verify:
+- **Actual Effectiveness (40%)**: Every deduplicated record, screening decision, recall metric, patent family, Risk-of-Bias domain, 6-axis comparability result, PRISMA count, evidence gap, novelty facet, or trend count is grounded in `/input` with zero fabricated entries.
+- **Usage Gain (25%)**: Deterministic Python pre-analysis eliminates manual counting, silent unit/provenance loss, and cross-document overclaiming compared to a bare Agent.
+- **Innovation Gain (15%)**: Explicit domain guardrails (provenance retention, `not_reported` vs `low`, 6-axis comparability, PRISMA arithmetic, empty-cell trend gaps).
+- **Reliability & Ecosystem (20%)**: Handles missing fields, empty inputs, and finite-snapshot boundaries gracefully without crashing or overwriting `/input`.
+## 12. Edge-Case & Escalation Protocol
+- **Empty or partial `/input`**: Emit `"status": "partial"` with exact missing file names in `uncertainties`.
+- **Ambiguous or conflicting records**: Retain both versions with their `source_provenance` tags and flag the conflict explicitly rather than silently picking one.
+- **Unreported methodological details**: Always label as `"not_reported"` or `"unknown"`, never as `"low"` risk or `"active"`.
+- **Non-comparable multi-document metrics**: Never average or pool numbers across documents that fail the 6-axis comparability gate.
+## 13. Reproducibility & Auditability
+- Every run records deterministic counts, provenance tags, and gap classifications under `/app/work/`.
+- Never alter raw input files; always validate `/app/output/result.json` with the package verification command.

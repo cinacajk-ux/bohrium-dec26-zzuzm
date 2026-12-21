@@ -1,18 +1,2 @@
-challenge_id: challenge-ad3e9357
-package: z16_patent_tech_search
-output_mode: direct_output
-domain_kind: patent
-domain_rules:
-- Map technical features to IPC/CPC classification codes
-- Build claim-element prior-art overlap matrix
-- Preserve exact patent publication numbers
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Patent family duplicates across jurisdictions
-- Expired vs active legal status
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
+version: '1.0'
+skill: zzu-patent-tech-search

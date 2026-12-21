@@ -1,18 +1,3 @@
+version: '1.0'
+skill: zzu-multi-db-search
 challenge_id: challenge-5c918ff0
-package: z12_multi_db_search
-output_mode: direct_output
-domain_kind: search
-domain_rules:
-- Adapt Boolean syntax per database (PubMed/Scopus/WoS/arXiv)
-- Deduplicate by DOI/PMID/normalized title and log counts
-- Report exact date cutoff
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Records missing DOI requiring fuzzy title+year matching
-- Preprint vs published version duplicates
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present

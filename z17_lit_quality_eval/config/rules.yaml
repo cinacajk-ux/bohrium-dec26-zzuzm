@@ -1,18 +1,2 @@
-challenge_id: challenge-bace1c46
-package: z17_lit_quality_eval
-output_mode: direct_output
-domain_kind: quality
-domain_rules:
-- Score study design, sample size, bias control, and statistical rigor
-- Separate methodological quality from journal prestige
-- Cite exact evidence locators
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Observational studies lacking control groups
-- Selective outcome reporting
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
+version: '1.0'
+skill: zzu-lit-quality-eval

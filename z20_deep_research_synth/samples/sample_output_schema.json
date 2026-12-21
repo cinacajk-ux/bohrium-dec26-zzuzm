@@ -1,5 +1,7 @@
 {
-  "case_id": "z20_deep_research_synth-sample",
-  "status": "completed",
-  "challenge_id": "agent-f8fb8bda"
+  "case_id": "sample-20",
+  "status": "ok",
+  "result": {},
+  "evidence": [],
+  "uncertainties": []
 }

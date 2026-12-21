@@ -1,18 +1,3 @@
+version: '1.0'
+skill: zzu-latest-lit-tracking
 challenge_id: challenge-1e85736f
-package: z13_latest_lit_tracking
-output_mode: direct_output
-domain_kind: tracking
-domain_rules:
-- Filter strictly by publication/update window
-- Highlight methodological deltas over prior baseline
-- Track preprint-to-journal status
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Delayed indexing dates vs online-first dates
-- Retracted or corrigendum notices
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
