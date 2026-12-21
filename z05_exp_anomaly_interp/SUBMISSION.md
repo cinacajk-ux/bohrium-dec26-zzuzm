@@ -1,13 +1,10 @@
-# SUBMISSION — 实验异常值检测与物理机制归因 (`challenge-8354c69a`)
+# SUBMISSION.md — zzu-exp-anomaly-interp (challenge-8354c69a)
 
 ## 好任务
-本 Skill 面向 **实验异常值检测与物理机制归因**（`challenge-8354c69a`），解决科研流程中手工处理易出错、口径不一致、结果不可回溯的问题；明确不处理超出本地输入证据范围的臆测推断。
+实验异常现象解释需从原始多表单工作簿（`.xlsx`/`.csv`）中准确定位异常点，并将“观测异常”与“机制假说”、“待湿实验确认”严格分层，绝不编造实验原因。
 
 ## 好作品
-采用 **zzu-zm 规则引擎 + 单入口流水线架构**：
-- `config/rules.yaml`：声明式定义领域规则、防误伤边界与输出契约检查项；
-- `tools/pipeline.py`：提供 `scan` / `run` / `verify` 三段式子命令，执行确定性扫描、领域计算与契约核验；
-- `SKILL.md`：按 `direct_output` 模式协调脚本与 Agent 推理，确保 100% 满足 `output_contract`。
+采用规则引擎 + 原生多表单 `.xlsx` XML 解析器 `tools/pipeline.py`（`scan | run | verify`）：使用 Modified Z-score (MAD) 定位异常点并强制三层认知分层。
 
 ## 好效果
-已通过 `zzu-zm` 45 题全量本地端到端测试（`scan` -> `run` -> `verify`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在合成多表单 `.xlsx` 含 10-sigma 离群值案例上完成 E2E 实测，准确检出 `observed_data_anomaly`。

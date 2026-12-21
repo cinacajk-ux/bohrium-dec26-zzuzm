@@ -1,5 +1,7 @@
 {
-  "case_id": "z11_exp_feasibility_eval-sample",
-  "status": "completed",
-  "challenge_id": "challenge-2e2c5820"
+  "case_id": "sample-11",
+  "status": "ok",
+  "feasibility_reviews": [],
+  "evidence": [],
+  "uncertainties": []
 }

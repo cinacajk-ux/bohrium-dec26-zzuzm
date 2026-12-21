@@ -1,4 +1,7 @@
 {
-  "case_id": "z08_paper_repro_verify-sample",
-  "challenge_id": "challenge-da62e8d4"
+  "case_id": "sample-08",
+  "status": "ok",
+  "candidate_runs": [],
+  "evidence": [],
+  "uncertainties": []
 }

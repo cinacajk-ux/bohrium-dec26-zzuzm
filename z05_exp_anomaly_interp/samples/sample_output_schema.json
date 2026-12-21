@@ -1,5 +1,7 @@
 {
-  "case_id": "z05_exp_anomaly_interp-sample",
-  "status": "completed",
-  "challenge_id": "challenge-8354c69a"
+  "case_id": "sample-05",
+  "status": "ok",
+  "anomalies": [],
+  "evidence": [],
+  "uncertainties": []
 }

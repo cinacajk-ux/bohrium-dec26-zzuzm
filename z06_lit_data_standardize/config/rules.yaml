@@ -1,18 +1,5 @@
+version: "1.0"
+skill: zzu-lit-data-standardize
 challenge_id: challenge-f4bca185
-package: z06_lit_data_standardize
-output_mode: direct_output
-domain_kind: standardize
-domain_rules:
-- Convert all reported measurements to canonical SI units
-- Bind every extracted value to exact source_id and table/page locator
-- Flag ambiguous units
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Mixed unit prefixes (mM vs uM, kcal/mol vs kJ/mol)
-- Missing error-bar definitions (SD vs SEM)
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
+target_unit: mg/L
+forbid_cross_condition_merge: true

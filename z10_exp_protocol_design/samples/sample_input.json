@@ -1,4 +1,7 @@
 {
-  "case_id": "z10_exp_protocol_design-sample",
-  "challenge_id": "challenge-cf1995b5"
+  "case_id": "sample-10",
+  "status": "ok",
+  "protocol_audits": [],
+  "evidence": [],
+  "uncertainties": []
 }

@@ -1,13 +1,10 @@
-# SUBMISSION — 文献实验数据提取与SI单位标准化 (`challenge-f4bca185`)
+# SUBMISSION.md — zzu-lit-data-standardize (challenge-f4bca185)
 
 ## 好任务
-本 Skill 面向 **文献实验数据提取与SI单位标准化**（`challenge-f4bca185`），解决科研流程中手工处理易出错、口径不一致、结果不可回溯的问题；明确不处理超出本地输入证据范围的臆测推断。
+文献抽取数据标准化需在统一单位与合并重复抽取的同时，绝不把不同实验条件错并，也绝不猜未知单位。
 
 ## 好作品
-采用 **zzu-zm 规则引擎 + 单入口流水线架构**：
-- `config/rules.yaml`：声明式定义领域规则、防误伤边界与输出契约检查项；
-- `tools/pipeline.py`：提供 `scan` / `run` / `verify` 三段式子命令，执行确定性扫描、领域计算与契约核验；
-- `SKILL.md`：按 `direct_output` 模式协调脚本与 Agent 推理，确保 100% 满足 `output_contract`。
+采用规则引擎 + 单入口 `tools/pipeline.py`（`scan | run | verify`）：以 `(paper_id, condition, metric)` 为去重键保护不同条件，保留 `raw_value`/`raw_unit`，并将未知单位隔离至 `unknown_unit_queue`。
 
 ## 好效果
-已通过 `zzu-zm` 45 题全量本地端到端测试（`scan` -> `run` -> `verify`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在含同条件重复、不同温度条件与未知单位的合成文献抽取 CSV 上完成 E2E 实测。

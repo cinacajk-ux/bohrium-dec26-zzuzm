@@ -1,187 +1,158 @@
 #!/usr/bin/env python3
-"""zzu-zm Rule-Engine & Single-Entry Pipeline for z05_exp_anomaly_interp (challenge-8354c69a)."""
+"""Rule-engine pipeline for z05_exp_anomaly_interp (challenge-8354c69a)."""
 import argparse
 import csv
 import json
 import math
-import re
+import pathlib
 import statistics
-from pathlib import Path
+import xml.etree.ElementTree as ET
+import zipfile
 from typing import Any
 
-import yaml
-
-def _read_docx_paragraphs(p: Path) -> list[str]:
-    import zipfile, xml.etree.ElementTree as ET
-    out = []
-    with zipfile.ZipFile(p) as zf:
-        if "word/document.xml" in zf.namelist():
-            root = ET.fromstring(zf.read("word/document.xml"))
-            for para in root.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"):
-                txt = "".join(t.text or "" for t in para.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t")).strip()
-                if txt:
-                    out.append(txt)
-    return out
-
-RULES_PATH = Path(__file__).resolve().parent.parent / "config" / "rules.yaml"
+S_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
 
-def load_rules() -> dict[str, Any]:
-    if RULES_PATH.is_file():
-        return yaml.safe_load(RULES_PATH.read_text(encoding="utf-8")) or {}
-    return {"challenge_id": "challenge-8354c69a", "output_mode": "direct_output", "domain_kind": "anomaly"}
+def _read_xlsx_sheets(xlsx_p: pathlib.Path) -> dict[str, list[list[str]]]:
+    sheets: dict[str, list[list[str]]] = {}
+    with zipfile.ZipFile(xlsx_p, "r") as zf:
+        shared: list[str] = []
+        if "xl/sharedStrings.xml" in zf.namelist():
+            sr = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+            for si in sr.iter(f"{S_NS}si"):
+                shared.append("".join(t.text or "" for t in si.iter(f"{S_NS}t")))
+        sheet_files = sorted([n for n in zf.namelist() if n.startswith("xl/worksheets/sheet") and n.endswith(".xml")])
+        for sf in sheet_files:
+            root = ET.fromstring(zf.read(sf))
+            rows: list[list[str]] = []
+            for row_el in root.iter(f"{S_NS}row"):
+                r_vals: list[str] = []
+                for c_el in row_el.findall(f"{S_NS}c"):
+                    t_attr = c_el.attrib.get("t", "")
+                    v_el = c_el.find(f"{S_NS}v")
+                    val = v_el.text if v_el is not None and v_el.text is not None else ""
+                    if t_attr == "s" and val.isdigit() and int(val) < len(shared):
+                        val = shared[int(val)]
+                    r_vals.append(val)
+                if any(x != "" for x in r_vals):
+                    rows.append(r_vals)
+            sheets[pathlib.Path(sf).name] = rows
+    return sheets
 
 
-def scan_workspace(in_dir: Path) -> dict[str, Any]:
-    files = []
-    if in_dir.is_dir():
-        for f in sorted(in_dir.rglob("*")):
-            if f.is_file():
-                files.append({"rel": f.relative_to(in_dir).as_posix(), "ext": f.suffix.lower(), "bytes": f.stat().st_size})
-    case_json = in_dir / "case.json"
-    case_data = json.loads(case_json.read_text(encoding="utf-8")) if case_json.is_file() else {}
+def _detect_mad_outliers(values: list[float], source_tag: str) -> list[dict[str, Any]]:
+    if len(values) < 4:
+        return []
+    med = statistics.median(values)
+    abs_devs = [abs(v - med) for v in values]
+    mad = statistics.median(abs_devs)
+    anomalies = []
+    for idx, v in enumerate(values, start=1):
+        if mad > 0:
+            mz = 0.6745 * (v - med) / mad
+            is_out = abs(mz) > 3.5
+        else:
+            mz = 0.0 if v == med else 99.0
+            is_out = v != med
+        if is_out:
+            anomalies.append({
+                "source": source_tag,
+                "index": idx,
+                "value": v,
+                "median": med,
+                "modified_z": round(mz, 3),
+                "epistemic_tier": "observed_data_anomaly",
+            })
+    return anomalies
+
+
+def scan_dir(input_dir: pathlib.Path) -> dict[str, Any]:
+    files = sorted([p.name for p in input_dir.rglob("*") if p.is_file()]) if input_dir.exists() else []
+    return {"input_dir": str(input_dir), "files": files, "count": len(files)}
+
+
+def run_anomaly_scan(input_dir: pathlib.Path) -> dict[str, Any]:
+    cp = input_dir / "case.json"
+    case_obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
+    anomalies: list[dict[str, Any]] = []
+    sheets_parsed = 0
+
+    for xp in sorted(input_dir.rglob("*.xlsx")):
+        sh_map = _read_xlsx_sheets(xp)
+        sheets_parsed += len(sh_map)
+        for sname, rows in sh_map.items():
+            nums = []
+            for r in rows:
+                for cell in r:
+                    try:
+                        nums.append(float(cell))
+                    except ValueError:
+                        pass
+            anomalies.extend(_detect_mad_outliers(nums, f"{xp.name}:{sname}"))
+
+    for cp_csv in sorted(input_dir.rglob("*.csv")):
+        nums = []
+        with cp_csv.open("r", encoding="utf-8-sig", errors="replace", newline="") as fh:
+            for row in csv.reader(fh):
+                for cell in row:
+                    try:
+                        nums.append(float(cell))
+                    except ValueError:
+                        pass
+        anomalies.extend(_detect_mad_outliers(nums, cp_csv.name))
+
+    if case_obj.get("values"):
+        nums = [float(x) for x in case_obj["values"] if isinstance(x, (int, float))]
+        anomalies.extend(_detect_mad_outliers(nums, "case.json:values"))
+
     return {
-        "challenge_id": "challenge-8354c69a",
-        "output_mode": "direct_output",
-        "file_count": len(files),
-        "files": files[:40],
-        "required_fields": list((case_data.get("output_contract") or {}).get("required_fields", [])),
-        "case_id": case_data.get("case_id", "z05_exp_anomaly_interp-case"),
+        "case_id": case_obj.get("case_id", "unknown"),
+        "status": "ok",
+        "xlsx_sheets_parsed": sheets_parsed,
+        "anomaly_count": len(anomalies),
+        "anomalies": anomalies,
+        "uncertainties": ["Root cause requires benchtop verification (unconfirmed_needs_wet_check)."] if anomalies else [],
     }
 
 
-def _clean_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    seen, cleaned, dupes, missing_cells = set(), [], 0, 0
-    for r in rows:
-        key = json.dumps(r, sort_keys=True, ensure_ascii=False)
-        if key in seen:
-            dupes += 1
-            continue
-        seen.add(key)
-        row_out = {}
-        for k, v in r.items():
-            if v in (None, "", "NA", "N/A", "null", -999):
-                missing_cells += 1
-                row_out[k] = None
-            else:
-                row_out[k] = v
-        cleaned.append(row_out)
-    return {"rows_in": len(rows), "rows_out": len(cleaned), "duplicates_removed": dupes, "missing_cells": missing_cells, "cleaned_rows": cleaned}
-
-
-def _stat_summary(vals: list[float]) -> dict[str, Any]:
-    if not vals:
-        return {"n": 0, "status": "insufficient_evidence"}
-    mean_v = statistics.mean(vals)
-    med_v = statistics.median(vals)
-    sd_v = statistics.stdev(vals) if len(vals) > 1 else 0.0
-    iqr_vals = sorted(vals)
-    q1 = iqr_vals[len(iqr_vals) // 4]
-    q3 = iqr_vals[(3 * len(iqr_vals)) // 4]
-    anomalies = [v for v in vals if abs(v - mean_v) > 2.5 * sd_v] if sd_v > 0 else []
-    return {"n": len(vals), "mean": round(mean_v, 4), "median": round(med_v, 4), "sd": round(sd_v, 4), "iqr": round(q3 - q1, 4), "anomalies": anomalies}
-
-
-def run_domain(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    rules = load_rules()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    case_data = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    manifest = scan_workspace(in_dir)
-
-    csv_files = sorted(in_dir.rglob("*.csv")) if in_dir.is_dir() else []
-    csv_rows: list[dict[str, Any]] = []
-    if csv_files:
-        with csv_files[0].open("r", encoding="utf-8", errors="replace") as f:
-            csv_rows = list(csv.DictReader(f))
-
-    raw_rows = case_data.get("rows") or case_data.get("records") or csv_rows
-    num_vals: list[float] = []
-    for x in (case_data.get("values") or []):
-        try:
-            num_vals.append(float(x))
-        except (TypeError, ValueError):
-            pass
-
-    domain_result: dict[str, Any] = {
-        "case_id": case_data.get("case_id", manifest["case_id"]),
-        "challenge_id": "challenge-8354c69a",
-        "package": "z05_exp_anomaly_interp",
-        "output_mode": "direct_output",
-        "domain_kind": "anomaly",
-        "status": "completed",
-        "rules_applied": rules.get("domain_rules", []),
-        "input_summary": {"file_count": manifest["file_count"], "required_fields": manifest["required_fields"]},
-    }
-
-    if "anomaly" in ("data_clean", "dedup", "standardize") and raw_rows:
-        domain_result["cleaning_report"] = _clean_rows(raw_rows)
-    elif "anomaly" in ("stat_test", "anomaly", "method_rev") and num_vals:
-        domain_result["statistics"] = _stat_summary(num_vals)
-    elif "anomaly" in ("qa", "prisma", "synth", "compare", "cite_audit", "arg_audit", "compliance"):
-        docs = case_data.get("documents") or case_data.get("claims") or case_data.get("studies") or []
-        domain_result["records_audited"] = len(docs)
-        domain_result["traceability_enforced"] = True
-    elif "direct_output" == "work_draft":
-        domain_result["work_diagnostics"] = {
-            "note": "Diagnostic checklist generated in /app/work; final deliverable must be authored directly in /app/output/.",
-            "guardrails": rules.get("anti_over_edit_guardrails", []),
-        }
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(domain_result, ensure_ascii=False, indent=2), encoding="utf-8")
-    return domain_result
-
-
-def verify_output(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing result: {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
-    errors = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        req = (cdata.get("output_contract") or {}).get("required_fields", [])
-        for k in req:
-            if k not in res:
-                errors.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errors.append("case_id mismatch")
-    return {"passed": len(errors) == 0, "errors": errors}
+def verify_result(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
+    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    res_obj = json.loads(res_p.read_text(encoding="utf-8"))
+    errs = []
+    if not res_obj.get("case_id"):
+        errs.append("Missing case_id")
+    if not res_obj.get("status"):
+        errs.append("Missing status")
+    for k in case_obj.get("output_contract", {}).get("required_fields", []):
+        if k not in res_obj:
+            errs.append(f"Missing contract field: {k}")
+    return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="zzu-zm Rule-Engine Pipeline (z05_exp_anomaly_interp)")
+    ap = argparse.ArgumentParser(description="z05 experimental anomaly interpretation pipeline")
     sub = ap.add_subparsers(dest="cmd", required=True)
-
-    p_scan = sub.add_parser("scan", help="Inventory /input files and contract")
-    p_scan.add_argument("--input-dir", default="/input")
-    p_scan.add_argument("--out", default="/app/work/scan_manifest.json")
-
-    p_run = sub.add_parser("run", help="Execute domain pipeline")
-    p_run.add_argument("--input-dir", default="/input")
-    p_run.add_argument("--case-json", default=None)
-    p_run.add_argument("--out", default="/app/work/tool_output.json" if "direct_output" == "work_draft" else "/app/output/result.json")
-
-    p_ver = sub.add_parser("verify", help="Verify output_contract compliance")
-    p_ver.add_argument("--case-json", default="/input/case.json")
-    p_ver.add_argument("--result-json", default="/app/output/result.json")
-    p_ver.add_argument("--out", default="/app/work/verify_report.json")
+    for name in ("scan", "run"):
+        sp = sub.add_parser(name)
+        sp.add_argument("--input-dir", required=True)
+        sp.add_argument("--out", required=True)
+    sp_v = sub.add_parser("verify")
+    sp_v.add_argument("--case-json", required=True)
+    sp_v.add_argument("--result-json", required=True)
+    sp_v.add_argument("--out", required=True)
 
     args = ap.parse_args()
     if args.cmd == "scan":
-        res = scan_workspace(Path(args.input_dir))
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps({"status": "ok", "files": res["file_count"]}))
-        return 0
-    if args.cmd == "run":
-        res = run_domain(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
-        print(json.dumps({"status": "ok", "package": "z05_exp_anomaly_interp"}))
-        return 0
-    rep = verify_output(Path(args.case_json), Path(args.result_json))
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(rep))
-    return 0 if rep["passed"] else 1
+        out = scan_dir(pathlib.Path(args.input_dir))
+    elif args.cmd == "run":
+        out = run_anomaly_scan(pathlib.Path(args.input_dir))
+    else:
+        out = verify_result(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
+
+    op = pathlib.Path(args.out)
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    return 0
 
 
 if __name__ == "__main__":

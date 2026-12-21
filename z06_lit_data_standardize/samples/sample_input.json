@@ -1,4 +1,8 @@
 {
-  "case_id": "z06_lit_data_standardize-sample",
-  "challenge_id": "challenge-f4bca185"
+  "case_id": "sample-06",
+  "status": "ok",
+  "kept_records": [],
+  "unknown_unit_queue": [],
+  "evidence": [],
+  "uncertainties": []
 }

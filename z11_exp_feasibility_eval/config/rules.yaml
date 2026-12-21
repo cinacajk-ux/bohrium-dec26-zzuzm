@@ -1,18 +1,5 @@
+version: "1.0"
+skill: zzu-exp-feasibility-eval
 challenge_id: challenge-2e2c5820
-package: z11_exp_feasibility_eval
-output_mode: direct_output
-domain_kind: feasibility
-domain_rules:
-- Evaluate technical, safety, cost, and timeline feasibility separately
-- Flag single-point-of-failure bottlenecks
-- Propose concrete fallback plans
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Unverified reagent availability
-- Conflicting biosafety requirements
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
+resource_states: ["已具备", "可外协", "需采购", "不具备"]
+verdicts: ["可行", "有条件可行", "暂不可行"]

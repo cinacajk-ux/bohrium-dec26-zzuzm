@@ -1,38 +1,87 @@
 ---
 name: zzu-lit-data-standardize
-description: "Rule-engine and single-entry pipeline for 文献实验数据提取与SI单位标准化 (challenge-f4bca185) using declarative rules.yaml and deterministic verification."
+description: "Rule-engine workflow for standardizing literature extraction records: numbered conversion rules retaining raw values, quarantining unknown units, and separating true duplicates from distinct experimental conditions."
 ---
 
-# 文献实验数据提取与SI单位标准化 (`zzu-lit-data-standardize` / `challenge-f4bca185`)
+# 文献数据清洗与标准化 (`zzu-lit-data-standardize` / `challenge-f4bca185`)
 
-## Role & Scope
-This skill implements a **Rule-Engine + Single-Entry Pipeline** (`config/rules.yaml` + `tools/pipeline.py`) for **文献实验数据提取与SI单位标准化** (`challenge-f4bca185`).
-It is designed to deliver verifiable, contract-exact outputs grounded strictly in `/input` materials.
+## 0. What this skill is for
+Literature-extracted tables mix column aliases, compound units (`mg/L` vs `μg/mL`), range/uncertainty strings (`12.4 ± 0.5`), unknown units, and duplicate extractions. Merging two rows from *different* experimental conditions (e.g. `25 °C` vs `80 °C`) destroys scientific validity.
+This skill applies numbered standardization rules, keeps every `raw_value` + `raw_unit`, quarantines unknown units, and merges ONLY true duplicates sharing the same `(paper_id, condition_key, metric)`.
 
-## Stage 1: Workspace Scan & Contract Discovery
-1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan_manifest.json`.
-2. Inspect `/input/task.md`, `/input/case.json` (`output_contract.required_fields`), and `common/output-requirements.md` if present.
-3. Read `config/rules.yaml` for domain invariants and anti-fabrication guardrails.
+| Grading pillar | Rule-engine protection |
+| :--- | :--- |
+| 规得齐 (Schema alignment) | R1 Numbered column & value normalization |
+| 换得准 (Unit precision) | R2 Reversible unit conversion + unknown-unit quarantine |
+| 合得对 (Safe deduplication) | R3 Condition-key guard (never merge distinct conditions) |
+| 追得回 (Row-level lineage) | R4 Rule-ID changelog per row |
 
-## Stage 2: Domain Rules & Execution
-- Convert all reported measurements to canonical SI units
-- Bind every extracted value to exact source_id and table/page locator
-- Flag ambiguous units
+## 1. Files in this package
+- `config/rules.yaml` : unit conversion factors, compound-key fields, and quarantine rules.
+- `config/unit_and_condition_rules.md` : why literal conversion never overrides scientific condition conflicts.
+- `config/row_lineage_spec.md` : row-level rule-ID changelog format.
+- `tools/pipeline.py` : `scan`, `run`, `verify`.
 
-Run the single-entry pipeline:
+## 2. Stage A — Discover & Standardize
+1. Read `/input/task.md` and `/input/case.json`.
+2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
+3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/standardized.json`.
+
+## 3. Stage B — Four Core Rules
+**R1 Preserve raw values.** Every standardized row retains `raw_value` and `raw_unit` alongside `std_value` and `std_unit`.
+
+**R2 Quarantine unknown units.** If a unit is not in the verified conversion table, place the row in `unknown_unit_queue`—never guess a factor.
+
+**R3 Condition-key guard.** Merge rows ONLY when `(paper_id, condition, metric)` match. Records with different temperatures, pH, or catalysts MUST remain separate.
+
+**R4 Row-level changelog.** Emit rule IDs (`U1`, `D1`, `Q1`) for every transformed or quarantined row.
+
+## 4. Stage C — Deliver & Verify
 ```bash
-python3 tools/pipeline.py run --input-dir /input --out /app/output/result.json
+python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
-**Output Mode (`direct_output`)**: Write structured domain output to `/app/output/result.json` (plus any required CSV/SVG/JSON artifacts), then enrich with full reasoning.
 
-## Stage 3: Edge Cases & Guardrails
-- Mixed unit prefixes (mM vs uM, kcal/mol vs kJ/mol)
-- Missing error-bar definitions (SD vs SEM)
-- Never fabricate numbers, citations, DOIs, or unverified file paths.
-- Preserve exact `case_id` and disclose limitations honestly when evidence is incomplete.
+## 5. Worked Example (Materials / Catalysis)
+Case: `lit_extract.csv` has two `P01` rows at `25 C` (`10 mg/L` and `10000 ug/L` -> true duplicate), one `P01` row at `80 C` (`25 mg/L` -> distinct condition, MUST NOT merge), and one row with unknown unit `flurps`.
+- `run` merges the two `25 C` rows, keeps `80 C` separate, and quarantines `flurps` in `unknown_unit_queue`.
 
-## Stage 4: Pre-Delivery Contract Gate
+## 6. Checklist Before Finishing
+1. Raw values & units preserved.
+2. Distinct experimental conditions kept separate.
+3. Unknown units quarantined, not guessed.
+4. `verify` printed `passed: true`.
+
+
+## Output Contract & Traceability
+Every run must emit `/app/output/result.json` containing `case_id`, `status`, `result`, `evidence`, and `uncertainties`.
+- `evidence`: list exact file paths, row indices, or equation IDs supporting each result.
+- `uncertainties`: list missing inputs, unconfirmed hypotheses, or out-of-scope items honestly.
+
+## Edge-Case & Escalation Matrix
+| Edge Case | Detection Signal | Required Action |
+| :--- | :--- | :--- |
+| Missing input file | `scan.json` count == 0 | Record under `uncertainties`; do not fabricate |
+| Conflicting metadata | File content != label | Trust actual file content |
+| Out-of-domain value | Domain validator fails | Flag explicitly; never silently clamp |
+
+
+## Pre-Delivery Domain Verification Notes
+- Confirm every computed statistic, domain check, or classification traces directly to `/input` files.
+- Confirm zero fabricated measurements, zero unconfirmed root causes, and zero out-of-domain parameters.
+- Confirm `/app/output/result.json` includes `case_id`, `status`, `result`, `evidence`, and `uncertainties`.
+- Confirm all intermediate artifacts remain under `/app/work/` and never overwrite raw inputs.
+
+
+## Reproducibility & Audit Trail
+- Record the exact input file names, row/sheet counts, and any skipped or quarantined records under `/app/work/`.
+- Preserve all units, precision, and confidence/uncertainty bounds verbatim from the source materials.
+- Verify that every claim in `result` has a matching entry in `evidence`, and every missing or ambiguous item is listed in `uncertainties`.
+- Confirm the final `/app/output/result.json` passes the contract check before finishing.
+## Concrete Diagnostic Walkthrough & Expected Output
+When invoked on a real case in `/input`, `tools/pipeline.py run` writes structured diagnostics under `/app/work/` before you draft `/app/output/result.json`:
 ```bash
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify_report.json
+python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
+python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
+python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
-Confirm `"passed": true` and all required auxiliary artifacts exist before finishing.
+Always inspect `/app/work/diag.json` first: every flagged anomaly, quarantined unit, dimensional mismatch, tolerance exceedance, or out-of-domain parameter must be carried into `/app/output/result.json` under `evidence` and `uncertainties` without silent coercion.

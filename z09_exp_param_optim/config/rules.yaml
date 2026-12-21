@@ -1,18 +1,4 @@
+version: "1.0"
+skill: zzu-exp-param-optim
 challenge_id: challenge-ec02b694
-package: z09_exp_param_optim
-output_mode: direct_output
-domain_kind: optim
-domain_rules:
-- Check hard physical/safety constraints before ranking candidates
-- Report infeasible vs feasible region boundaries
-- Quantify Pareto trade-offs
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Empty feasible region requiring constraint relaxation report
-- Flat objective plateaus
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
+require_three_versions: true

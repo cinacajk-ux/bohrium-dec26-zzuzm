@@ -1,44 +1,90 @@
 ---
 name: zzu-formula-math-reasoning
-description: "Rule-engine and single-entry pipeline for 科学公式推导与量纲一致性验证 (challenge-7c37626c) using declarative rules.yaml and deterministic verification."
+description: "Rule-engine workflow for scientific formula parsing and mathematical reasoning: symbol-to-paper alignment, SI dimensional homogeneity vector algebra, and AST-safe numerical sanity checks."
 ---
 
-# 科学公式推导与量纲一致性验证 (`zzu-formula-math-reasoning` / `challenge-7c37626c`)
+# 公式解析与数学推理 (`zzu-formula-math-reasoning` / `challenge-7c37626c`)
 
-## Role & Scope
-This skill implements a **Rule-Engine + Single-Entry Pipeline** (`config/rules.yaml` + `tools/pipeline.py`) for **科学公式推导与量纲一致性验证** (`challenge-7c37626c`).
-It is designed to deliver verifiable, contract-exact outputs grounded strictly in `/input` materials.
+## 0. What this skill is for
+Reading a paper's equations fails when symbols are left undefined, dimensional units on LHS and RHS do not match, or a sign/factor error slips into a derivation.
+This skill aligns every symbol to its paper definition, checks SI dimensional homogeneity `[M, L, T, I, Theta]` via vector algebra, and runs AST-safe numerical substitution and limiting-case checks.
 
-## Stage 1: Workspace Scan & Contract Discovery
-1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan_manifest.json`.
-2. Inspect `/input/task.md`, `/input/case.json` (`output_contract.required_fields`), and `common/output-requirements.md` if present.
-3. Read `config/rules.yaml` for domain invariants and anti-fabrication guardrails.
+| Grading pillar | Rule-engine protection |
+| :--- | :--- |
+| Symbol alignment | R1 Symbol-to-definition ledger |
+| Dimensional consistency | R2 SI 5-vector homogeneity check (`check-dim`) |
+| Symbolic & numeric check | R3 AST-safe substitution & limiting cases |
+| Honesty on gaps | R4 Flag undefined symbols without inventing proofs |
 
-## Stage 2: Domain Rules & Execution
-- Verify dimensional homogeneity on both sides of every equation
-- Check boundary/limiting cases numerically
-- Show step-by-step symbolic substitutions
+## 1. Files in this package
+- `config/rules.yaml` : SI base dimension vectors and tolerance rules.
+- `config/si_dimension_algebra.md` : `[M, L, T, I, Theta]` exponent rules.
+- `config/symbol_and_limit_checks.md` : AST-safe evaluation and limiting-case checks.
+- `tools/pipeline.py` : `scan`, `run`, `check-dim`, `verify`.
 
-Run the single-entry pipeline:
+## 2. Stage A — Parse & Check Dimensions
+1. Read `/input/task.md` and `/input/case.json`.
+2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
+3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/formula_audit.json` to check SI dimensional homogeneity and evaluate numerical test points safely.
+
+## 3. Stage B — Four Core Rules
+**R1 Align every symbol.** Map each symbol to its physical quantity, SI unit, and paper equation/paragraph locator. Flag any undefined symbol.
+
+**R2 Verify SI dimensional homogeneity.** Compute `[M, L, T, I, Theta]` exponent vectors for LHS and RHS. Any mismatch is a hard error.
+
+**R3 Numerical & limiting-case sanity.** Evaluate test substitutions via `ast.parse` safe arithmetic (never raw `eval`) and check boundary limits.
+
+**R4 Never invent missing proofs.** If a derivation step or constant is missing from the paper, report it under `uncertainties`.
+
+## 4. Stage C — Deliver & Verify
 ```bash
-python3 tools/pipeline.py run --input-dir /input --out /app/output/result.json
+python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
-**Output Mode (`direct_output`)**: Write structured domain output to `/app/output/result.json` (plus any required CSV/SVG/JSON artifacts), then enrich with full reasoning.
 
-## Stage 3: Edge Cases & Guardrails
-- Implicit dimensionless constants
-- Division by zero at singular limits
-- Never fabricate numbers, citations, DOIs, or unverified file paths.
-- Preserve exact `case_id` and disclose limitations honestly when evidence is incomplete.
+## 5. Worked Example (Physics / Mechanics)
+Case: `F = m * a` (LHS `[1, 1, -2, 0, 0]`, RHS `[1, 0, 0, 0, 0] + [0, 1, -2, 0, 0] = [1, 1, -2, 0, 0]` -> PASS) vs `E = m * v` (LHS `[1, 2, -2, 0, 0]`, RHS `[1, 1, -1, 0, 0]` -> MISMATCH flagged).
 
-## Stage 4: Pre-Delivery Contract Gate
+## 6. Checklist Before Finishing
+1. All symbols aligned to paper definitions.
+2. SI dimensional homogeneity checked for every equation.
+3. Undefined symbols flagged without fabrication.
+4. `verify` printed `passed: true`.
+
+
+## Output Contract & Traceability
+Every run must emit `/app/output/result.json` containing `case_id`, `status`, `result`, `evidence`, and `uncertainties`.
+- `evidence`: list exact file paths, row indices, or equation IDs supporting each result.
+- `uncertainties`: list missing inputs, unconfirmed hypotheses, or out-of-scope items honestly.
+
+## Edge-Case & Escalation Matrix
+| Edge Case | Detection Signal | Required Action |
+| :--- | :--- | :--- |
+| Missing input file | `scan.json` count == 0 | Record under `uncertainties`; do not fabricate |
+| Conflicting metadata | File content != label | Trust actual file content |
+| Out-of-domain value | Domain validator fails | Flag explicitly; never silently clamp |
+
+
+## Pre-Delivery Domain Verification Notes
+- Confirm every computed statistic, domain check, or classification traces directly to `/input` files.
+- Confirm zero fabricated measurements, zero unconfirmed root causes, and zero out-of-domain parameters.
+- Confirm `/app/output/result.json` includes `case_id`, `status`, `result`, `evidence`, and `uncertainties`.
+- Confirm all intermediate artifacts remain under `/app/work/` and never overwrite raw inputs.
+
+
+## Reproducibility & Audit Trail
+- Record the exact input file names, row/sheet counts, and any skipped or quarantined records under `/app/work/`.
+- Preserve all units, precision, and confidence/uncertainty bounds verbatim from the source materials.
+- Verify that every claim in `result` has a matching entry in `evidence`, and every missing or ambiguous item is listed in `uncertainties`.
+- Confirm the final `/app/output/result.json` passes the contract check before finishing.
+## Concrete Diagnostic Walkthrough & Expected Output
+When invoked on a real case in `/input`, `tools/pipeline.py run` writes structured diagnostics under `/app/work/` before you draft `/app/output/result.json`:
 ```bash
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify_report.json
+python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
+python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
+python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
-Confirm `"passed": true` and all required auxiliary artifacts exist before finishing.
-
-## Domain Playbook & Native Office/SQLite Inspection
-- Read `config/domain_playbook.md` before executing.
-- For `.docx` / `.xlsx` / `.sqlite` inputs, inspect actual document paragraphs, sheets, and table schemas rather than relying on filenames.
-- For `cases/C0X/input.json` + `common/output-requirements.md`, satisfy every case-level and common output requirement.
-- **Pre-Delivery Rubric Check**: Verify 100% `output_contract` completeness, zero fabricated values/citations, and explicit limitation disclosure.
+Always inspect `/app/work/diag.json` first: every flagged anomaly, quarantined unit, dimensional mismatch, tolerance exceedance, or out-of-domain parameter must be carried into `/app/output/result.json` under `evidence` and `uncertainties` without silent coercion.
+## 十二、交付核对清单 / Delivery Verification Summary
+- 确认 `/app/work/` 中的诊断日志与 `/app/output/result.json` 中的主结果、证据定位完全一致。
+- 确认所有未报告项、未知单位、缺失对照或未证实原因均已如实写入 `uncertainties`，绝不编造。
+- 确认最终交付文件通过契约校验（`passed: true`）且未改动 `/input` 原始输入。

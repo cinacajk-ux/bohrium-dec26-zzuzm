@@ -1,13 +1,10 @@
-# SUBMISSION — 论文数值结果与代码复现核验 (`challenge-da62e8d4`)
+# SUBMISSION.md — zzu-paper-repro-verify (challenge-da62e8d4)
 
 ## 好任务
-本 Skill 面向 **论文数值结果与代码复现核验**（`challenge-da62e8d4`），解决科研流程中手工处理易出错、口径不一致、结果不可回溯的问题；明确不处理超出本地输入证据范围的臆测推断。
+论文复现与方法验证要求实际运行包内候选数值脚本，按事前容差比对基准指标，并对差异做可核验归因。
 
 ## 好作品
-采用 **zzu-zm 规则引擎 + 单入口流水线架构**：
-- `config/rules.yaml`：声明式定义领域规则、防误伤边界与输出契约检查项；
-- `tools/pipeline.py`：提供 `scan` / `run` / `verify` 三段式子命令，执行确定性扫描、领域计算与契约核验；
-- `SKILL.md`：按 `direct_output` 模式协调脚本与 Agent 推理，确保 100% 满足 `output_contract`。
+采用规则引擎 + 真实子进程复现器 `tools/pipeline.py`（`scan | run | verify`）：记录真实 Python/OS 环境、执行全部候选脚本并按 `abs_tol` 判定通过与否。
 
 ## 好效果
-已通过 `zzu-zm` 45 题全量本地端到端测试（`scan` -> `run` -> `verify`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在含双候选脚本（`method_a.py` 达标、`method_b.py` 超容差）的合成复现案例上完成 E2E 实测。

@@ -1,5 +1,7 @@
 {
-  "case_id": "z07_formula_math_reasoning-sample",
-  "status": "completed",
-  "challenge_id": "challenge-7c37626c"
+  "case_id": "sample-07",
+  "status": "ok",
+  "equation_checks": [],
+  "evidence": [],
+  "uncertainties": []
 }
