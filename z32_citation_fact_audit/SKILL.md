@@ -1,88 +1,119 @@
 ---
 name: zzu-citation-fact-audit
-description: "Rule-engine workflow for 引用与事实核验 (challenge-cbe96f01): deterministic Python pre-analysis, provenance-preserving output, and strict finite-snapshot boundaries."
+description: "Rule-engine workflow matching in-text citations to the reference list, finding orphan and uncited entries, author-year mismatches and context distortion."
 ---
 
-# 引用与事实核验 (`zzu-citation-fact-audit` / `challenge-cbe96f01`)
+# Citation and Fact Audit (`zzu-citation-fact-audit` / `challenge-cbe96f01`)
 
 ## 0. What this skill is for
-Cross-check in-text citations against the reference list and verify claim-level facts; allow 0 defects when consistent.
+Citation audits fail when they only count references. The real defects are citations with no reference entry, references never cited, a year that disagrees with the bibliography, and sources used for claims they do not support.
+This skill parses numeric `[1]`, ranges `[2-4]` and author-year citations, matches them against the parsed reference list, and checks the sentence context for the two most common distortions.
 
 ## 1. Files in this package
-- `config/rules.yaml` : domain rules, thresholds, and finite-snapshot constraints.
-- `config/domain_playbook.md` : operational protocol and edge-case handling.
-- `config/contract_and_provenance.md` : output contract and provenance-retention rules.
-- `tools/pipeline.py` : class-based rule-engine CLI (`scan`, `run`, `verify`).
-- `samples/sample_input.json` & `samples/sample_output_schema.json` : minimal contract example.
+- `tools/pipeline.py` : `scan`, `run`, `verify`; class `CitationAuditor`.
+- `config/rules.yaml` : limits.
+- `config/matching_rules.md` : how citations are normalised.
+- `config/context_distortion_checks.md` : distortion patterns.
+- `samples/sample_input.json` : minimal example.
 
-## 2. Stage A — Discover & Pre-Analyze
-1. Read `/input/task.md` and `/input/case.json`.
-2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
-3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json`.
-
-## 3. Stage B — Core Rules
-**R1 Orphan citation check.** Flag citations missing from references.
-
-**R2 Zero forced defects.** Consistent citations yield 0 findings.
-
-## 4. Stage C — Deliver & Verify
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`, then run:
+## 2. Procedure
+### Step 1 - Scan
+```bash
+python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
+```
+Find the manuscript; the reference list must follow a `References` heading.
+### Step 2 - Audit
+```bash
+python3 tools/pipeline.py run --input-dir /input --out /app/work/citations.json
+```
+Read the four result lists and the counts.
+### Step 3 - Verify
 ```bash
 python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
+Require `passed: true`.
 
-## 5. Failure-Mode Matrix
-| Situation | Handling |
-| :--- | :--- |
-| Missing or empty input file | Record under `uncertainties`; never fabricate records |
-| Conflicting metadata across sources | Retain all `source_provenance` tags; flag conflict |
-| Finite snapshot boundary | State snapshot scope explicitly; never claim global recall |
-| Contract field missing | Fix `/app/output/result.json` until `verify` prints `passed: true` |
+## 3. Core rules
+**R1 Expand ranges.** `[2-4]` means 2, 3 and 4; each is matched separately.
 
-## 6. Worked Example (Materials / Energy)
-1 matched + 1 orphan `(Ghost, 2025)` -> `orphan_citations: ['Ghost, 2025']`.
+**R2 Orphans are cited-but-missing.** A key cited in the body and absent from the references is an `orphan_citation`.
 
-## 7. Honesty & Traceability Contract
-Every record, metric, and decision in `/app/output/result.json` must trace back to an explicit file or record ID in `/input`. Never invent remote API responses or unexecuted human reviews.
+**R3 Uncited entries are listed.** A numbered reference never cited is `uncited_bibliography`.
 
-## 8. Checklist Before Finishing
-1. Input inventory scanned without modifying `/input`.
-2. `tools/pipeline.py run` executed and diagnostics reviewed in `/app/work/diag.json`.
-3. All provenance tags and uncertainties preserved.
-4. `verify` printed `passed: true`.
-## 9. Output-Contract Field Reference
+**R4 Author-year needs the same year.** The same first author with a different year in the list is an `author_year_mismatch`, reported with both years.
+
+**R5 Secondary sources are not primary evidence.** A review or meta-analysis cited with 'we found' or 'demonstrated' is flagged.
+
+**R6 Negative results cannot support.** A reference describing no effect cited with 'supports' or 'confirms' is flagged.
+
+## 4. Output contract fields
 | Field | Type | Requirement |
 | :--- | :--- | :--- |
-| `case_id` | string | Exact case identifier from `/input/case.json` |
-| `status` | string | `"ok"`, `"partial"`, or `"error"` |
-| `result` | object | Primary deliverable (version chains, concept cards, KG queries, audit findings, or style audit) |
-| `evidence` | array | Traceable source locators (`doc_id`, `paragraph_id`, `sha256`, or pixel metrics) |
-| `uncertainties` | array | Missing files, insufficient evidence, or non-merge conflicts |
+| `case_id` | string | exact id |
+| `status` | string | `completed` |
+| `orphan_citations` | array | cited, not listed |
+| `uncited_bibliography` | array | listed, not cited |
+| `author_year_mismatches` | array | cited vs listed years |
+| `context_distortions` | array | ref, type, sentence |
 
-## 10. Detailed Diagnostic Walkthrough & Rubric Alignment
-Before writing `/app/output/result.json`, run:
-```bash
-python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
-python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
+## 5. Worked example
+Body cites [1], [3]; references list 1 and 2 only.
+```json
+{"manuscript": "Prior work [1] and [3] agree.\n\nReferences\n[1] Smith 2020 A study.\n[2] Lee 2019 Another."}
 ```
-Verify `/app/work/diag.json` against the rubric:
-- **Actual Effectiveness (40%)**: Every version chain, concept card, KG query, audit finding, or style metric is grounded in `/input` with zero forced defects and zero fabricated answers.
-- **Usage Gain (25%)**: Deterministic Python pre-analysis eliminates manual hashing, orphan-citation misses, and silent PII/consistency oversights.
-- **Innovation Gain (15%)**: Domain guardrails (`insufficient_evidence` refusal, dual-paper DOI isolation, zero forced defects, pixel luminance/aspect checks).
-- **Reliability & Ecosystem (20%)**: Handles empty/partial inputs gracefully without overwriting `/input`.
+Expected engine output (abridged):
+```json
+{"orphan_citations": ["3"], "uncited_bibliography": ["2"]}
+```
 
-## 11. Edge-Case & Escalation Protocol
-- **Insufficient evidence**: Return `insufficient_evidence` rather than guessing.
-- **Dual-paper KG**: Keep Paper 1 and Paper 2 metadata strictly isolated; log non-merge conflicts.
-- **Consistent manuscripts**: Return `0` findings when no defect exists.
-- **Contract check**: Always run `python3 tools/pipeline.py verify` before finishing.
+## 6. Failure-mode matrix
+| Situation | Required handling |
+| :--- | :--- |
+| No References heading | Report `partial`; cannot match |
+| References unnumbered | Use author-year matching only |
+| Citation spans a range | Expand before matching |
+| Same author two papers same year | Report ambiguity, do not guess |
+| Reference list in a separate file | Concatenate text files before parsing |
+| Cited claim cannot be checked offline | Say so under `uncertainties` |
 
-## Failure Modes & Boundary Handling
+## 7. Checklist before finishing
+1. Heading detected
+2. Ranges expanded
+3. Orphans and uncited both listed
+4. Year mismatches shown with both years
+5. Distortion sentences quoted
+6. `verify` printed `passed: true`
 
-1. **Malformed or Empty Inputs**: When --input-dir contains zero matching files or unreadable encodings, emit a structured diagnostic status rather than crashing with an unhandled exception.
-2. **Deterministic Tie-Breaking**: Sort all discovered artifacts, findings, and metrics lexicographically by relative path and rule identifier so repeated runs produce byte-identical JSON.
-3. **Traceability & Audit Trail**: Every flagged item records the exact source file, line or section anchor, rule code, severity level, and actionable remediation hint.
-4. **Workspace Isolation**: Never mutate source manuscripts or raw datasets in place; write all synthesized reports, indices, and verification summaries strictly to --out.
-5. **Pipeline Stage Separation**: Keep scan (discovery), 
-un (analysis), and erify (gate check) decoupled so downstream CI hooks can validate outputs independently.
-6. **Regression Safety**: All CLI modes exit 0 on valid inputs and emit machine-readable JSON.
+## 8. Reference tables
+
+### Citation Matching Rules (z32)
+
+1. Split the text at the line `References` / `Bibliography` / `参考文献`.
+2. Numeric keys: `[n]`, `[a, b]`, `[a-b]` (en dash accepted).
+3. Author-year keys: `Smith (2020)`, `(Smith et al., 2020)`, `(Smith and Lee, 2020)`.
+4. Reference entries: `[n] text`, `n. text`, or a line starting with an author and containing a year.
+5. Compare first-author surnames case-insensitively; years must be equal.
+Never repair a mismatch silently: report it with both values.
+
+## Parsing notes
+The reference block begins at the last `References` heading. Lines are read one per entry; wrapped entries should be joined before matching. Names with particles (`van der Waals`) are matched on the first capitalised token only, which is a known limitation to disclose.
+When a paper cites by DOI only, record the DOI as the key and say the author-year matcher was not applicable.
+Verify that every numbered citation in tables, figure captions, and supplementary callouts is also included in the in-text citation set before flagging any reference as uncited.
+
+### Context Distortion Checks (z32)
+
+| Pattern | Evidence in reference text | Evidence in citing sentence | Label |
+| :--- | :--- | :--- | :--- |
+| Secondary as primary | review, survey, meta-analysis | proved, demonstrated, we found | secondary_cited_as_primary_evidence |
+| Negative as support | no significant, failed to, did not | supports, confirms, consistent with | negative_result_cited_as_support |
+
+These are heuristics: quote the sentence, state the doubt, and let the author decide. Do not assert that a paper says something you cannot read.
+
+## Edge handling
+Numbered and author-year styles can coexist in one paper; run both matchers and report each list separately. A reference line that starts with a number but is really a year (for example `2020. Title`) is parsed as numeric key 2020: flag it under `uncertainties` instead of treating it as an orphan.
+Never mark a citation correct just because a reference with the same number exists; the author and year must also agree when both are visible.
+When a bibliography entry is a preprint (arXiv/bioRxiv), note its version/date and flag if a peer-reviewed journal version exists.
+For any retracted or corrected reference detected in the bibliography, flag every in-text sentence that relies on it for immediate author verification.
+
+## 9. Honesty and traceability
+Every number, label and verdict in `/app/output/result.json` must trace to a file, row, paragraph or rule in `/input`. Missing evidence is reported as `not_assessed` / `not_reported` under `uncertainties`; nothing is invented, and raw inputs are never modified.

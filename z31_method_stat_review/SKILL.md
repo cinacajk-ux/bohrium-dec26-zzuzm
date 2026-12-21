@@ -1,88 +1,117 @@
 ---
 name: zzu-method-stat-review
-description: "Rule-engine workflow for 研究方法与统计审查 (challenge-9e7302fd): deterministic Python pre-analysis, provenance-preserving output, and strict finite-snapshot boundaries."
+description: "Rule-engine workflow reviewing study design, sample-size justification, test assumptions, effect sizes, multiplicity and data leakage, with graded findings and concrete fixes."
 ---
 
-# 研究方法与统计审查 (`zzu-method-stat-review` / `challenge-9e7302fd`)
+# Methods and Statistics Review (`zzu-method-stat-review` / `challenge-9e7302fd`)
 
 ## 0. What this skill is for
-Audit study design, variable definitions, sample size `n`, and effect-size/CI reporting across full text; allow 0 defects when complete.
+A statistical review fails when it comments on style instead of method. The recurring defects are missing randomization, no sample-size rationale, parametric tests without assumption checks, bare p-values, uncorrected multiple testing and preprocessing leakage.
+This skill checks each of these with an explicit rule, grades every finding major or minor, and attaches an actionable fix.
 
 ## 1. Files in this package
-- `config/rules.yaml` : domain rules, thresholds, and finite-snapshot constraints.
-- `config/domain_playbook.md` : operational protocol and edge-case handling.
-- `config/contract_and_provenance.md` : output contract and provenance-retention rules.
-- `tools/pipeline.py` : class-based rule-engine CLI (`scan`, `run`, `verify`).
-- `samples/sample_input.json` & `samples/sample_output_schema.json` : minimal contract example.
+- `tools/pipeline.py` : `scan`, `run`, `verify`; class `MethodStatReviewer`.
+- `config/rules.yaml` : severity mapping.
+- `config/design_and_assumption_checks.md` : design and assumption rules.
+- `config/effect_size_and_multiplicity.md` : reporting rules for p-values.
+- `samples/sample_input.json` : minimal example.
 
-## 2. Stage A — Discover & Pre-Analyze
-1. Read `/input/task.md` and `/input/case.json`.
-2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
-3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json`.
-
-## 3. Stage B — Core Rules
-**R1 Statistical completeness.** Flag bare `p`-value without `n` and CI/effect size.
-
-**R2 Zero forced defects.** Complete reporting yields 0 findings.
-
-## 4. Stage C — Deliver & Verify
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`, then run:
+## 2. Procedure
+### Step 1 - Scan
+```bash
+python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
+```
+Locate the manuscript text.
+### Step 2 - Review
+```bash
+python3 tools/pipeline.py run --input-dir /input --out /app/work/review.json
+```
+Read `review_items`, `major_count`, `overall_recommendation`.
+### Step 3 - Verify
 ```bash
 python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
+Require `passed: true`.
 
-## 5. Failure-Mode Matrix
-| Situation | Handling |
-| :--- | :--- |
-| Missing or empty input file | Record under `uncertainties`; never fabricate records |
-| Conflicting metadata across sources | Retain all `source_provenance` tags; flag conflict |
-| Finite snapshot boundary | State snapshot scope explicitly; never claim global recall |
-| Contract field missing | Fix `/app/output/result.json` until `verify` prints `passed: true` |
+## 3. Core rules
+**R1 Design first.** Group comparisons without randomization (major), blinding (minor) or a control arm (major) are flagged.
 
-## 6. Worked Example (Materials / Energy)
-Bare `p = 0.03` without `n`/CI -> `method_stat` finding flagged.
+**R2 Sample size must be justified.** No power analysis or sample-size rationale is a major finding.
 
-## 7. Honesty & Traceability Contract
-Every record, metric, and decision in `/app/output/result.json` must trace back to an explicit file or record ID in `/input`. Never invent remote API responses or unexecuted human reviews.
+**R3 Assumptions before parametric tests.** t-test, ANOVA, regression or Pearson without normality or variance checks is major.
 
-## 8. Checklist Before Finishing
-1. Input inventory scanned without modifying `/input`.
-2. `tools/pipeline.py run` executed and diagnostics reviewed in `/app/work/diag.json`.
-3. All provenance tags and uncertainties preserved.
-4. `verify` printed `passed: true`.
-## 9. Output-Contract Field Reference
+**R4 No bare p-values.** A p-value with no effect size or 95% CI within 160 characters is major; ask for both.
+
+**R5 Correct for multiplicity.** Three or more p-values with no Bonferroni, Holm, Tukey or FDR mention is major.
+
+**R6 Guard against leakage.** Feature selection, normalisation or imputation fitted on the whole dataset before the split is major.
+
+## 4. Output contract fields
 | Field | Type | Requirement |
 | :--- | :--- | :--- |
-| `case_id` | string | Exact case identifier from `/input/case.json` |
-| `status` | string | `"ok"`, `"partial"`, or `"error"` |
-| `result` | object | Primary deliverable (version chains, concept cards, KG queries, audit findings, or style audit) |
-| `evidence` | array | Traceable source locators (`doc_id`, `paragraph_id`, `sha256`, or pixel metrics) |
-| `uncertainties` | array | Missing files, insufficient evidence, or non-merge conflicts |
+| `case_id` | string | exact id |
+| `status` | string | `completed` |
+| `review_items` | array | code, severity, evidence, fix |
+| `major_count` | integer | major findings |
+| `minor_count` | integer | minor findings |
+| `overall_recommendation` | string | `major_revision`, `minor_revision` or `accept_as_is` |
 
-## 10. Detailed Diagnostic Walkthrough & Rubric Alignment
-Before writing `/app/output/result.json`, run:
-```bash
-python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
-python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
+## 5. Worked example
+A two-group study reports p < 0.05 three times with a t-test and no other detail.
+```json
+{"manuscript": "We compared treatment and control groups with a t-test. p < 0.05 for A, p < 0.01 for B, p < 0.03 for C."}
 ```
-Verify `/app/work/diag.json` against the rubric:
-- **Actual Effectiveness (40%)**: Every version chain, concept card, KG query, audit finding, or style metric is grounded in `/input` with zero forced defects and zero fabricated answers.
-- **Usage Gain (25%)**: Deterministic Python pre-analysis eliminates manual hashing, orphan-citation misses, and silent PII/consistency oversights.
-- **Innovation Gain (15%)**: Domain guardrails (`insufficient_evidence` refusal, dual-paper DOI isolation, zero forced defects, pixel luminance/aspect checks).
-- **Reliability & Ecosystem (20%)**: Handles empty/partial inputs gracefully without overwriting `/input`.
+Expected engine output (abridged):
+```json
+{"major_count": 5, "overall_recommendation": "major_revision"}
+```
 
-## 11. Edge-Case & Escalation Protocol
-- **Insufficient evidence**: Return `insufficient_evidence` rather than guessing.
-- **Dual-paper KG**: Keep Paper 1 and Paper 2 metadata strictly isolated; log non-merge conflicts.
-- **Consistent manuscripts**: Return `0` findings when no defect exists.
-- **Contract check**: Always run `python3 tools/pipeline.py verify` before finishing.
+## 6. Failure-mode matrix
+| Situation | Required handling |
+| :--- | :--- |
+| Text states the study was randomized | Do not flag NO_RANDOMIZATION |
+| Effect size given in a table | If the table caption is in the text window the p-value is not bare |
+| Non-parametric test used | Assumption rule does not fire |
+| Only two p-values | Multiplicity rule needs three |
+| No methods text at all | Report `partial` and list missing evidence |
+| Machine-learning paper | Apply the leakage rule; skip randomization wording unless groups are compared |
 
-## Failure Modes & Boundary Handling
+## 7. Checklist before finishing
+1. Design rules applied
+2. Sample-size rationale searched
+3. Assumptions checked
+4. Every p-value paired with an effect size
+5. Multiplicity checked
+6. `verify` printed `passed: true`
 
-1. **Malformed or Empty Inputs**: When --input-dir contains zero matching files or unreadable encodings, emit a structured diagnostic status rather than crashing with an unhandled exception.
-2. **Deterministic Tie-Breaking**: Sort all discovered artifacts, findings, and metrics lexicographically by relative path and rule identifier so repeated runs produce byte-identical JSON.
-3. **Traceability & Audit Trail**: Every flagged item records the exact source file, line or section anchor, rule code, severity level, and actionable remediation hint.
-4. **Workspace Isolation**: Never mutate source manuscripts or raw datasets in place; write all synthesized reports, indices, and verification summaries strictly to --out.
-5. **Pipeline Stage Separation**: Keep scan (discovery), 
-un (analysis), and erify (gate check) decoupled so downstream CI hooks can validate outputs independently.
-6. **Regression Safety**: All CLI modes exit 0 on valid inputs and emit machine-readable JSON.
+## 8. Reference tables
+
+### Design and Assumption Checks (z31)
+
+| Check | Trigger | Severity | Fix to request |
+| :--- | :--- | :--- | :--- |
+| Randomization | groups/arms compared, no `random` | major | state sequence generation and concealment |
+| Blinding | groups compared, no `blind/mask` | minor | describe or justify |
+| Control arm | no control/placebo/comparator | major | add control or justify single-arm |
+| Sample size | no power analysis | major | alpha, power, expected effect, n |
+| Assumptions | parametric test without checks | major | Shapiro-Wilk, Levene or rank test |
+
+## Severity guidance
+Major means the conclusion cannot be trusted until fixed (no control, no correction for many tests, leakage). Minor means the study is interpretable but weaker (no blinding where outcomes are objective). When unsure choose minor and say what evidence would make it major.
+Do not penalise a design for lacking randomization when the text states it is an observational or retrospective study; ask instead for confounder adjustment.
+Always check whether subgroup analyses were pre-specified or post-hoc; post-hoc subgroup claims without multiplicity adjustment must be flagged as exploratory only.
+
+### Effect Sizes and Multiplicity (z31)
+
+Every p-value needs a magnitude: Cohen's d / Hedges' g for means, odds or hazard ratio with 95% CI for binary or time-to-event, eta squared for ANOVA.
+With three or more tests state the family and the correction: Bonferroni (conservative), Holm (uniformly better), Benjamini-Hochberg (FDR, exploratory work). Report adjusted p-values next to the raw ones.
+Leakage: any step that learns from data (scaling, imputation, feature selection, hyper-parameter search) must be fitted on training folds only.
+
+## Reporting template
+For each finding write: the code, one quoted sentence as evidence, why it matters (bias, power, inflated type-I error) and a single concrete fix. Prefer 'report the 95% CI of the mean difference next to p' over 'improve statistics'.
+Recommendation rule: two or more major items -> `major_revision`; only minor items -> `minor_revision`; none -> `accept_as_is`.
+Always verify whether confidence intervals and exact p-values (rather than thresholds like p < 0.05 alone) are provided in the Results text and tables.
+When multiple primary endpoints are tested in parallel, explicitly state the family-wise error rate or false-discovery-rate control procedure used across all endpoints.
+
+## 9. Honesty and traceability
+Every number, label and verdict in `/app/output/result.json` must trace to a file, row, paragraph or rule in `/input`. Missing evidence is reported as `not_assessed` / `not_reported` under `uncertainties`; nothing is invented, and raw inputs are never modified.

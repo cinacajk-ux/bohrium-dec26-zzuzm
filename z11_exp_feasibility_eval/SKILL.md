@@ -1,88 +1,121 @@
 ---
 name: zzu-exp-feasibility-eval
-description: "Rule-engine workflow for versioned experimental feasibility review: 4-state resource classification (已具备/可外协/需采购/不具备), contract arithmetic, and actionable per-version verdicts."
+description: "Rule-engine workflow scoring six feasibility gates (equipment, reagent budget, timeline, power, controls, safety) into a GO / CONDITIONAL_GO / NO_GO verdict with risk matrix and downgrade plan."
 ---
 
-# 实验方案可行性评估 (`zzu-exp-feasibility-eval` / `challenge-2e2c5820`)
+# Experiment Feasibility Evaluation (`zzu-exp-feasibility-eval` / `challenge-2e2c5820`)
 
 ## 0. What this skill is for
-A paper-ready protocol often fails in the lab because a key instrument is unavailable, a reagent lead time exceeds the project window, or ethics approval is missing. Vague conclusions like "needs further confirmation" are useless.
-This skill audits all 3 versioned candidate plans against equipment, material, booking, sample, and ethics contracts, classifies every resource into the 4 official states (`已具备` / `可外协` / `需采购` / `不具备`), and outputs actionable per-version verdicts (`可行` / `有条件可行` / `暂不可行`).
-
-| Grading pillar | Rule-engine protection |
-| :--- | :--- |
-| 4-state resource audit | R1 Exact `已具备` / `可外协` / `需采购` / `不具备` |
-| Time & cost arithmetic | R2 Lead-time, booking-hour & budget checks |
-| Actionable verdict | R3 Concrete conditions for `有条件可行` |
-| Version traceability | R4 Map every blocker to plan version & inventory line |
+A feasibility memo fails when it argues in prose instead of testing explicit gates: an instrument range is assumed to cover the protocol, budget and calendar are eyeballed, power is never computed, and unapproved hazards are waved through.
+This skill turns the plan into six numeric gates. Every gate is `pass`, `risk`, `fail` or `not_assessed`; the verdict is derived mechanically so a reviewer can see exactly which gate blocks the plan.
 
 ## 1. Files in this package
-- `config/rules.yaml` : 4 resource states and 3 feasibility verdicts.
-- `config/resource_four_state_spec.md` : classification rules for equipment, reagents, samples, and ethics.
-- `config/verdict_and_conditions_guide.md` : turning `有条件可行` into concrete, executable conditions.
-- `tools/pipeline.py` : `scan`, `run`, `verify`.
+- `tools/pipeline.py` : `scan`, `run`, `verify`; class `FeasibilityGateEngine` scores the six gates.
+- `config/rules.yaml` : thresholds: pass <= 0.90 utilisation, risk <= 1.00, fail > 1.00.
+- `config/gate_scoring_rubric.md` : how each gate is scored and which gates are hard blockers.
+- `config/verdict_and_downgrade_guide.md` : verdict rules and downgrade options.
+- `samples/sample_input.json` : minimal plan example.
 
-## 2. Stage A — Audit 3 Versioned Plans
-1. Read `/input/task.md` and `/input/case.json`.
-2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
-3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/feasibility.json` to classify every required resource into `已具备`, `可外协`, `需采购`, or `不具备`, and compute per-version verdicts.
-
-## 3. Stage B — Four Core Rules
-**R1 Exact 4-state classification.** Every resource is tagged `已具备`, `可外协`, `需采购`, or `不具备`. Never assume an unlisted item is available.
-
-**R2 Exact verdict logic.**
-- Any `不具备` or hard ethics/budget violation -> `暂不可行`.
-- No `不具备`, but has `可外协` or `需采购` -> `有条件可行` (list exact conditions!).
-- All `已具备` and within budget/time -> `可行`.
-
-**R3 Map blockers to plan version & inventory line.**
-
-**R4 Never claim actual lab bookings or ethics approvals.**
-
-## 4. Stage C — Deliver & Verify
-```bash
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
-```
-
-## 5. Worked Example (Materials Lab)
-3 versions: `v1` (all `已具备` -> `可行`), `v2` (TEM `可外协` -> `有条件可行`), `v3` (cryo-holder `不具备` -> `暂不可行`).
-
-## 6. Checklist Before Finishing
-1. All 3 versions evaluated with 4-state resource tags.
-2. Concrete conditions listed for `有条件可行`.
-3. `verify` printed `passed: true`.
-
-
-## Output Contract & Traceability
-Every run must emit `/app/output/result.json` containing `case_id`, `status`, `result`, `evidence`, and `uncertainties`.
-- `evidence`: list exact file paths, row indices, or equation IDs supporting each result.
-- `uncertainties`: list missing inputs, unconfirmed hypotheses, or out-of-scope items honestly.
-
-## Edge-Case & Escalation Matrix
-| Edge Case | Detection Signal | Required Action |
-| :--- | :--- | :--- |
-| Missing input file | `scan.json` count == 0 | Record under `uncertainties`; do not fabricate |
-| Conflicting metadata | File content != label | Trust actual file content |
-| Out-of-domain value | Domain validator fails | Flag explicitly; never silently clamp |
-
-
-## Pre-Delivery Domain Verification Notes
-- Confirm every computed statistic, domain check, or classification traces directly to `/input` files.
-- Confirm zero fabricated measurements, zero unconfirmed root causes, and zero out-of-domain parameters.
-- Confirm `/app/output/result.json` includes `case_id`, `status`, `result`, `evidence`, and `uncertainties`.
-- Confirm all intermediate artifacts remain under `/app/work/` and never overwrite raw inputs.
-
-
-## Reproducibility & Audit Trail
-- Record the exact input file names, row/sheet counts, and any skipped or quarantined records under `/app/work/`.
-- Preserve all units, precision, and confidence/uncertainty bounds verbatim from the source materials.
-- Verify that every claim in `result` has a matching entry in `evidence`, and every missing or ambiguous item is listed in `uncertainties`.
-- Confirm the final `/app/output/result.json` passes the contract check before finishing.
-## Concrete Diagnostic Walkthrough & Expected Output
-When invoked on a real case in `/input`, `tools/pipeline.py run` writes structured diagnostics under `/app/work/` before you draft `/app/output/result.json`:
+## 2. Procedure
+### Step 1 - Inventory the workspace
 ```bash
 python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
-python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
+```
+Confirm `case.json` and any plan files were found.
+### Step 2 - Score the gates
+```bash
+python3 tools/pipeline.py run --input-dir /input --out /app/work/gates.json
+```
+Read `gate_scores`, `hard_blockers`, `risk_matrix`, `downgrade_plan` and `uncertainties`.
+### Step 3 - Write and verify the deliverable
+```bash
 python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
-Always inspect `/app/work/diag.json` first: every flagged anomaly, quarantined unit, dimensional mismatch, tolerance exceedance, or out-of-domain parameter must be carried into `/app/output/result.json` under `evidence` and `uncertainties` without silent coercion.
+Merge the gate evidence with your narrative; `passed: true` is required.
+
+## 3. Core rules
+**R1 Equipment range is a hard gate.** A required measuring or operating range must sit inside the instrument's available range. One misfit marks the gate `risk`, a majority misfit marks it `fail` and the plan `NO_GO`.
+
+**R2 Budget and calendar use utilisation ratios.** Utilisation = demand / capacity. Up to 0.90 passes, up to 1.00 is a risk, above 1.00 fails. Instrument booking slots are checked separately.
+
+**R3 Power is computed, not asserted.** With effect size d the required n per group is ceil(2 * ((1.96 + 0.8416) / d)^2) for alpha 0.05 and power 0.80. Planned n below 70% of that is a fail.
+
+**R4 Controls need both arms.** A positive and a negative (blank / vehicle) control must both be named; one of two is a `risk`.
+
+**R5 Safety approvals are a hard gate.** Every listed hazard needs a matching approval; any unapproved hazard is a blocker regardless of other scores.
+
+**R6 Never fill gaps.** A gate with no input is `not_assessed`. If every gate is unassessed the verdict is `INSUFFICIENT_EVIDENCE`, not GO.
+
+## 4. Output contract fields
+| Field | Type | Requirement |
+| :--- | :--- | :--- |
+| `case_id` | string | exact id from `/input/case.json` |
+| `status` | string | `completed`, `partial` or `error` |
+| `go_no_go_decision` | string | `GO`, `CONDITIONAL_GO`, `NO_GO` or `INSUFFICIENT_EVIDENCE` |
+| `gate_scores` | object | six gates, each with score, status, detail |
+| `hard_blockers` | array | gates that alone force `NO_GO` |
+| `risk_matrix` | array | gate, severity, mitigation |
+| `downgrade_plan` | array | concrete scope reductions |
+| `uncertainties` | array | gates that were `not_assessed` |
+
+## 5. Worked example
+Plan: budget 5000, reagents total 5600, one instrument needs 0-120 C but only 20-100 C is available.
+```json
+{"plan": {"budget": 5000, "reagents": [{"cost": 2800, "qty": 2}], "equipment": [{"name": "oven", "required_range": [0, 120], "available_range": [20, 100]}]}}
+```
+Expected engine output (abridged):
+```json
+{"go_no_go_decision": "NO_GO", "hard_blockers": ["equipment_range"], "gate_scores": {"reagent_cost_budget": {"score": 1.12, "status": "fail"}}}
+```
+
+## 6. Failure-mode matrix
+| Situation | Required handling |
+| :--- | :--- |
+| Plan omits budget figure | Mark `reagent_cost_budget` as `not_assessed`; list it in `uncertainties` |
+| Effect size unknown | Do not guess d; report power gate as `not_assessed` |
+| Hazard listed without approval | Gate fails and the verdict is `NO_GO` |
+| Only a negative control named | Gate is `risk`; recommend adding a positive control |
+| All gates pass but one is unassessed | Verdict is `CONDITIONAL_GO`, never `GO` |
+| Plan needs two instruments at once | Check booking slots; a shortage forces timeline `fail` |
+
+## 7. Checklist before finishing
+1. All six gates have a status
+2. Hard blockers listed explicitly
+3. Power calculation shows the formula inputs
+4. Downgrade plan is concrete, not generic
+5. `uncertainties` lists every unassessed gate
+6. `verify` printed `passed: true`
+
+## 8. Reference tables
+
+### Gate Scoring Rubric (z11)
+
+| Gate | Input keys | Pass | Risk | Fail |
+| :--- | :--- | :--- | :--- | :--- |
+| equipment_range | `equipment[].required_range`, `available_range` | all fit | >= 50% fit | < 50% fit |
+| reagent_cost_budget | `reagents[].cost*qty`, `budget` | <= 0.90 | <= 1.00 | > 1.00 |
+| timeline_booking_capacity | `timeline.required_days`, `available_days`, slots | <= 0.90 | <= 1.00 | > 1.00 or slots short |
+| statistical_power_replicates | `effect_size`, `n_per_group` | n >= n_req | n >= 0.7 n_req | below |
+| controls_confounders | `controls[]` | positive + negative | one of two | none |
+| safety_compliance | `safety.hazards`, `approvals` | all approved | - | any unapproved |
+
+Hard blockers: `equipment_range` and `safety_compliance`. A fail in either forces `NO_GO`.
+Reading the table: a ratio is demand divided by capacity, so 1.12 means the plan needs 12% more than exists.
+
+### Verdict and Downgrade Guide (z11)
+
+## Verdict derivation
+1. No gate assessed -> `INSUFFICIENT_EVIDENCE`.
+2. A hard blocker failed -> `NO_GO`.
+3. Any risk/fail on a soft gate, or any gate left unassessed -> `CONDITIONAL_GO` with the conditions listed.
+4. Every gate assessed and passing -> `GO`.
+
+## Downgrade options by gate
+- Budget: drop a replicate arm, use a lower reagent grade, or run a pilot first.
+- Timeline: split into two phases and reserve the bottleneck instrument first.
+- Power: raise n per group, or state the larger minimal detectable effect that the current n supports.
+- Controls: add the missing control before any other work.
+Each option must name the gate it repairs and the residual risk it leaves.
+
+## 9. Honesty and traceability
+Every number, label and verdict in `/app/output/result.json` must trace to a file, row, paragraph or rule in `/input`. Missing evidence is reported as `not_assessed` / `not_reported` under `uncertainties`; nothing is invented, and raw inputs are never modified.

@@ -1,88 +1,121 @@
 ---
 name: zzu-argument-consistency
-description: "Rule-engine workflow for 论文逻辑与论证审查 (challenge-16d4414d): deterministic Python pre-analysis, provenance-preserving output, and strict finite-snapshot boundaries."
+description: "Rule-engine workflow auditing cross-section numerical consistency, causal logic jumps and scope over-reach in a manuscript, and returning zero findings for consistent drafts."
 ---
 
-# 论文逻辑与论证审查 (`zzu-argument-consistency` / `challenge-16d4414d`)
+# Argument Consistency Audit (`zzu-argument-consistency` / `challenge-16d4414d`)
 
 ## 0. What this skill is for
-Audit claim-evidence-reasoning chains across sections; allow 0 defects on consistent drafts (never force planted defect verdicts).
+Argument audits go wrong in two opposite ways: they miss a sample size that silently changes between Abstract and Methods, or they invent defects in a clean draft to look thorough.
+This skill extracts numerical anchors per section, compares them, checks causal wording against study design, and compares claim breadth with the stated sample. A consistent draft yields `finding_count: 0`.
 
 ## 1. Files in this package
-- `config/rules.yaml` : domain rules, thresholds, and finite-snapshot constraints.
-- `config/domain_playbook.md` : operational protocol and edge-case handling.
-- `config/contract_and_provenance.md` : output contract and provenance-retention rules.
-- `tools/pipeline.py` : class-based rule-engine CLI (`scan`, `run`, `verify`).
-- `samples/sample_input.json` & `samples/sample_output_schema.json` : minimal contract example.
+- `tools/pipeline.py` : `scan`, `run`, `verify`; class `ArgumentAuditor`.
+- `config/rules.yaml` : severity mapping.
+- `config/anchor_extraction_guide.md` : what counts as a numerical anchor.
+- `config/zero_defect_policy.md` : when to report nothing.
+- `samples/sample_input.json` : minimal example.
 
-## 2. Stage A — Discover & Pre-Analyze
-1. Read `/input/task.md` and `/input/case.json`.
-2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
-3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json`.
-
-## 3. Stage B — Core Rules
-**R1 Evidence-claim alignment.** Flag causal claims over observational data as `logic_jump`.
-
-**R2 Zero forced defects.** Consistent drafts yield `finding_count: 0`.
-
-## 4. Stage C — Deliver & Verify
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`, then run:
+## 2. Procedure
+### Step 1 - Scan
+```bash
+python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
+```
+Find the manuscript (`case.json` `sections`/`manuscript` or `.md`/`.txt`).
+### Step 2 - Audit
+```bash
+python3 tools/pipeline.py run --input-dir /input --out /app/work/audit.json
+```
+Read `findings`, `numerical_anchors` and `sections_found`.
+### Step 3 - Verify
 ```bash
 python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
+Require `passed: true`.
 
-## 5. Failure-Mode Matrix
-| Situation | Handling |
-| :--- | :--- |
-| Missing or empty input file | Record under `uncertainties`; never fabricate records |
-| Conflicting metadata across sources | Retain all `source_provenance` tags; flag conflict |
-| Finite snapshot boundary | State snapshot scope explicitly; never claim global recall |
-| Contract field missing | Fix `/app/output/result.json` until `verify` prints `passed: true` |
+## 3. Core rules
+**R1 Compare anchors across sections.** Primary n (`n=120`, `120 patients`) and headline metrics are compared between Abstract, Methods, Results and Discussion. A different primary n without an exclusion explanation is a major `n_mismatch`.
 
-## 6. Worked Example (Materials / Energy)
-Observational text with causal claim -> `logic_jump` flagged; clean draft -> 0 findings.
+**R2 Metrics must agree.** The same metric (accuracy, AUC, F1 ...) reported with values more than 0.5 apart in different sections is a `metric_conflict`.
 
-## 7. Honesty & Traceability Contract
-Every record, metric, and decision in `/app/output/result.json` must trace back to an explicit file or record ID in `/input`. Never invent remote API responses or unexecuted human reviews.
+**R3 Causal wording needs causal design.** Correlational or observational design plus `causes`, `proves`, `leads to` is a `logic_jump`.
 
-## 8. Checklist Before Finishing
-1. Input inventory scanned without modifying `/input`.
-2. `tools/pipeline.py run` executed and diagnostics reviewed in `/app/work/diag.json`.
-3. All provenance tags and uncertainties preserved.
-4. `verify` printed `passed: true`.
-## 9. Output-Contract Field Reference
+**R4 Claim breadth must match sample.** Single-centre, in-vitro or mouse methods with 'all patients' or 'universal' claims is `scope_overreach` (minor).
+
+**R5 Report zero when consistent.** Do not manufacture findings. An empty `findings` list with `finding_count: 0` is the correct result for a coherent draft.
+
+**R6 Quote anchors.** Every finding lists the sections involved so the reviewer can jump to the text.
+
+## 4. Output contract fields
 | Field | Type | Requirement |
 | :--- | :--- | :--- |
-| `case_id` | string | Exact case identifier from `/input/case.json` |
-| `status` | string | `"ok"`, `"partial"`, or `"error"` |
-| `result` | object | Primary deliverable (version chains, concept cards, KG queries, audit findings, or style audit) |
-| `evidence` | array | Traceable source locators (`doc_id`, `paragraph_id`, `sha256`, or pixel metrics) |
-| `uncertainties` | array | Missing files, insufficient evidence, or non-merge conflicts |
+| `case_id` | string | exact id |
+| `status` | string | `completed` / `partial` |
+| `finding_count` | integer | number of findings, may be 0 |
+| `findings` | array | type, severity, detail, anchors |
+| `numerical_anchors` | object | primary n per section |
+| `sections_found` | array | sections detected |
 
-## 10. Detailed Diagnostic Walkthrough & Rubric Alignment
-Before writing `/app/output/result.json`, run:
-```bash
-python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
-python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
+## 5. Worked example
+Abstract says n=120, Methods says n=98, Discussion says the drug 'causes' improvement in an observational cohort.
+```json
+{"sections": {"abstract": "n = 120 patients", "methods": "retrospective cohort, n = 98 patients", "discussion": "the drug causes recovery"}}
 ```
-Verify `/app/work/diag.json` against the rubric:
-- **Actual Effectiveness (40%)**: Every version chain, concept card, KG query, audit finding, or style metric is grounded in `/input` with zero forced defects and zero fabricated answers.
-- **Usage Gain (25%)**: Deterministic Python pre-analysis eliminates manual hashing, orphan-citation misses, and silent PII/consistency oversights.
-- **Innovation Gain (15%)**: Domain guardrails (`insufficient_evidence` refusal, dual-paper DOI isolation, zero forced defects, pixel luminance/aspect checks).
-- **Reliability & Ecosystem (20%)**: Handles empty/partial inputs gracefully without overwriting `/input`.
+Expected engine output (abridged):
+```json
+{"finding_count": 2, "findings": [{"type": "n_mismatch"}, {"type": "logic_jump"}]}
+```
 
-## 11. Edge-Case & Escalation Protocol
-- **Insufficient evidence**: Return `insufficient_evidence` rather than guessing.
-- **Dual-paper KG**: Keep Paper 1 and Paper 2 metadata strictly isolated; log non-merge conflicts.
-- **Consistent manuscripts**: Return `0` findings when no defect exists.
-- **Contract check**: Always run `python3 tools/pipeline.py verify` before finishing.
+## 6. Failure-mode matrix
+| Situation | Required handling |
+| :--- | :--- |
+| No section headings found | Treat the whole text as one `body` section; report that anchors cannot be compared across sections |
+| n differs because of exclusions | Do not flag when the text explains dropouts or analysed subsets |
+| Draft is consistent | Return `finding_count: 0` |
+| Chinese manuscript | Search for 例数/样本量 patterns and report anchors verbatim |
+| Metric appears once | Nothing to compare; no finding |
+| Causal word in a quoted hypothesis | Do not flag when the sentence is framed as a hypothesis |
 
-## Failure Modes & Boundary Handling
+## 7. Checklist before finishing
+1. Sections located
+2. Anchors compared pairwise
+3. Causal wording checked against design
+4. Scope checked against sample
+5. Zero-finding case handled
+6. `verify` printed `passed: true`
 
-1. **Malformed or Empty Inputs**: When --input-dir contains zero matching files or unreadable encodings, emit a structured diagnostic status rather than crashing with an unhandled exception.
-2. **Deterministic Tie-Breaking**: Sort all discovered artifacts, findings, and metrics lexicographically by relative path and rule identifier so repeated runs produce byte-identical JSON.
-3. **Traceability & Audit Trail**: Every flagged item records the exact source file, line or section anchor, rule code, severity level, and actionable remediation hint.
-4. **Workspace Isolation**: Never mutate source manuscripts or raw datasets in place; write all synthesized reports, indices, and verification summaries strictly to --out.
-5. **Pipeline Stage Separation**: Keep scan (discovery), 
-un (analysis), and erify (gate check) decoupled so downstream CI hooks can validate outputs independently.
-6. **Regression Safety**: All CLI modes exit 0 on valid inputs and emit machine-readable JSON.
+## 8. Reference tables
+
+### Numerical Anchor Extraction (z30)
+
+Anchors are numbers that a reader would carry from one section to another.
+
+| Anchor | Pattern examples | Compared across |
+| :--- | :--- | :--- |
+| Sample size | `n = 120`, `120 participants` | Abstract, Methods, Results |
+| Headline metric | `accuracy 91.2%`, `AUC of 0.88` | Abstract, Results, Discussion |
+| Effect statement | `reduced by 30%` | Results, Discussion |
+
+Rules: take the largest n in a section as its primary n; ignore n that is introduced by `of whom`, `subgroup`, `excluded` or `analysed`; compare metrics only when the metric name is identical.
+
+## Section aliases
+Treat `Materials and Methods`, `Method` and `Methods` as one section; `Conclusion(s)` closes the paper and is compared with the Abstract. When headings are missing the whole text becomes a single `body` section and cross-section checks are skipped with a note, because comparing a section with itself proves nothing.
+Units and rounding: 95% and 95.0% are the same value; 0.95 and 95% are the same metric reported on different scales and should be normalised before comparison.
+Counts written in words (`one hundred twenty`) are not parsed; list them under `uncertainties` when suspected.
+
+### Zero-Defect Policy (z30)
+
+A clean draft must produce `finding_count: 0`. Before reporting a finding ask:
+1. Is the discrepancy explained in the text (dropout, subgroup, different time point)?
+2. Do both numbers refer to the same population and metric?
+3. Is the causal word part of a stated hypothesis or of a cited prior claim?
+If any answer is yes, do not report. False positives cost as much as misses.
+
+## Worked contrast
+- Inconsistent: Abstract `n = 120`, Methods `n = 98`, no dropout sentence -> `n_mismatch` (major).
+- Consistent: Abstract `n = 120`, Methods `n = 120 enrolled, 98 analysed after exclusions` -> no finding.
+- Hypothesis wording: 'we hypothesise that X causes Y' in an observational study is not a `logic_jump`; 'X causes Y' as a result statement is.
+Keep the evidence short: section names plus the two conflicting values are enough for the reviewer.
+
+## 9. Honesty and traceability
+Every number, label and verdict in `/app/output/result.json` must trace to a file, row, paragraph or rule in `/input`. Missing evidence is reported as `not_assessed` / `not_reported` under `uncertainties`; nothing is invented, and raw inputs are never modified.

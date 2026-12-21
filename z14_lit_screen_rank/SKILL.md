@@ -1,84 +1,111 @@
 ---
 name: zzu-lit-screen-rank
-description: "Rule-engine workflow for 文献筛选与智能排序 (challenge-2dd1f64c): deterministic Python pre-analysis, provenance-preserving output, and strict finite-snapshot boundaries."
+description: "Rule-engine workflow applying explicit PICO inclusion/exclusion criteria, a transparent weighted score, a borderline review pool and a PRISMA exclusion tally."
 ---
 
-# 文献筛选与智能排序 (`zzu-lit-screen-rank` / `challenge-2dd1f64c`)
+# Literature Screening and Ranking (`zzu-lit-screen-rank` / `challenge-2dd1f64c`)
 
 ## 0. What this skill is for
-Screen ALL candidate papers in the finite snapshot against query facets and exclusion rules, assigning deterministic relevance scores and explicit exclusion reasons.
+Screening is only useful when each decision can be audited. Opaque ranking, missing exclusion reasons and no list of borderline papers all make a shortlist untrustworthy.
+This skill evaluates every candidate against explicit criteria, records every exclusion reason, scores included papers with published weights and tallies the reasons PRISMA-style.
 
 ## 1. Files in this package
-- `config/rules.yaml` : domain rules, thresholds, and finite-snapshot constraints.
-- `config/domain_playbook.md` : operational protocol and edge-case handling.
-- `config/contract_and_provenance.md` : output contract and provenance-retention rules.
-- `tools/pipeline.py` : class-based rule-engine CLI (`scan`, `run`, `verify`).
-- `samples/sample_input.json` & `samples/sample_output_schema.json` : minimal contract example.
+- `tools/pipeline.py` : `scan`, `run`, `verify`; class `ScreeningRanker`.
+- `config/rules.yaml` : weights.
+- `config/criteria_and_scoring.md` : criteria keys and score formula.
+- `config/prisma_tally_guide.md` : how to report exclusions.
+- `samples/sample_input.json` : minimal example.
 
-## 2. Stage A — Discover & Pre-Analyze
-1. Read `/input/task.md` and `/input/case.json`.
-2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
-3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json`.
-
-## 3. Stage B — Core Rules
-**R1 All-record screening.** Every paper in `/input` must be screened (`screened_count == total_papers`).
-
-**R2 Explicit exclusion reasons.** Record exact exclusion reason codes; never fabricate human review.
-
-## 4. Stage C — Deliver & Verify
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`, then run:
+## 2. Procedure
+### Step 1 - Scan
+```bash
+python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
+```
+Find candidates and criteria in `case.json`.
+### Step 2 - Screen
+```bash
+python3 tools/pipeline.py run --input-dir /input --out /app/work/screen.json
+```
+Read the shortlist, `excluded`, `borderline_review_pool` and `prisma_exclusion_tally`.
+### Step 3 - Verify
 ```bash
 python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
+Require `passed: true`.
 
-## 5. Failure-Mode Matrix
-| Situation | Handling |
-| :--- | :--- |
-| Missing or empty input file | Record under `uncertainties`; never fabricate records |
-| Conflicting metadata across sources | Retain all `source_provenance` tags; flag conflict |
-| Finite snapshot boundary | State snapshot scope explicitly; never claim global recall |
-| Contract field missing | Fix `/app/output/result.json` until `verify` prints `passed: true` |
+## 3. Core rules
+**R1 Criteria are explicit.** `include` terms, `exclude` terms, `allowed_designs`, `year_min` and `pico` elements come from the case; none are invented.
 
-## 6. Worked Example (Materials / Energy)
-3 papers + query facets + exclusion term -> all 3 screened, ranked by facet match score.
+**R2 Every exclusion has a reason.** A candidate may carry several reasons; all are recorded.
 
-## 7. Honesty & Traceability Contract
-Every record, metric, and decision in `/app/output/result.json` must trace back to an explicit file or record ID in `/input`. Never invent remote API responses or unexecuted human reviews.
+**R3 Score with published weights.** relevance 0.40 (PICO coverage), rigor 0.30 (design), sample 0.15 (log10 n), recency 0.15.
 
-## 8. Checklist Before Finishing
-1. Input inventory scanned without modifying `/input`.
-2. `tools/pipeline.py run` executed and diagnostics reviewed in `/app/work/diag.json`.
-3. All provenance tags and uncertainties preserved.
-4. `verify` printed `passed: true`.
-## 9. Output-Contract Field Reference
+**R4 Borderline pool.** Excluded for exactly one reason with PICO coverage >= 0.5: send to human review instead of silently dropping.
+
+**R5 PRISMA tally.** Count exclusions per reason class so the flow diagram can be filled.
+
+**R6 No hidden judgement.** If a field is missing the engine lowers the score or marks the reason; it never fills in a value.
+
+## 4. Output contract fields
 | Field | Type | Requirement |
 | :--- | :--- | :--- |
-| `case_id` | string | Exact case identifier from `/input/case.json` |
-| `status` | string | `"ok"`, `"partial"`, or `"error"` |
-| `result` | object | Primary structured deliverable (deduped records, screening, matrix, or trends) |
-| `evidence` | array | Traceable source locators (`source_document_id`, `paragraph_id`, `doi`, or rule ID) |
-| `uncertainties` | array | Missing fields, non-comparable axes, or finite-snapshot bounds |
+| `case_id` | string | exact id |
+| `status` | string | `completed` |
+| `ranked_shortlist` | array | id, score, pico coverage |
+| `excluded` | array | id and reasons |
+| `borderline_review_pool` | array | single-reason exclusions |
+| `prisma_exclusion_tally` | object | reason -> count |
+| `counts` | object | screened, included, excluded |
 
-## 10. Pre-Delivery Verification Protocol
-1. Confirm zero fabricated DOIs, remote API calls, or unexecuted human reviews.
-2. Confirm `/app/work/diag.json` matches `/app/output/result.json` counts and provenance tags.
-3. Confirm `python3 tools/pipeline.py verify` exits `0` with `passed: true`.
-## 11. Detailed Diagnostic Walkthrough & Rubric Alignment
-Before writing `/app/output/result.json`, run the full 3-step pipeline:
-```bash
-python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
-python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
+## 5. Worked example
+Two candidates; one is a 2008 paper.
+```json
+{"criteria": {"year_min": 2015, "include": ["stroke"]}, "candidates": [{"id": "A", "title": "Stroke RCT", "year": 2020, "design": "rct", "n": 400}, {"id": "B", "title": "Stroke study", "year": 2008}]}
 ```
-Inspect `/app/work/diag.json` to verify:
-- **Actual Effectiveness (40%)**: Every deduplicated record, screening decision, recall metric, patent family, Risk-of-Bias domain, 6-axis comparability result, PRISMA count, evidence gap, novelty facet, or trend count is grounded in `/input` with zero fabricated entries.
-- **Usage Gain (25%)**: Deterministic Python pre-analysis eliminates manual counting, silent unit/provenance loss, and cross-document overclaiming compared to a bare Agent.
-- **Innovation Gain (15%)**: Explicit domain guardrails (provenance retention, `not_reported` vs `low`, 6-axis comparability, PRISMA arithmetic, empty-cell trend gaps).
-- **Reliability & Ecosystem (20%)**: Handles missing fields, empty inputs, and finite-snapshot boundaries gracefully without crashing or overwriting `/input`.
-## 12. Edge-Case & Escalation Protocol
-- **Empty or partial `/input`**: Emit `"status": "partial"` with exact missing file names in `uncertainties`.
-- **Ambiguous or conflicting records**: Retain both versions with their `source_provenance` tags and flag the conflict explicitly rather than silently picking one.
-- **Unreported methodological details**: Always label as `"not_reported"` or `"unknown"`, never as `"low"` risk or `"active"`.
-- **Non-comparable multi-document metrics**: Never average or pool numbers across documents that fail the 6-axis comparability gate.
-## 13. Reproducibility & Auditability
-- Every run records deterministic counts, provenance tags, and gap classifications under `/app/work/`.
-- Never alter raw input files; always validate `/app/output/result.json` with the package verification command.
+Expected engine output (abridged):
+```json
+{"counts": {"screened": 2, "included": 1, "excluded": 1}, "prisma_exclusion_tally": {"year<2015": 1}}
+```
+
+## 6. Failure-mode matrix
+| Situation | Required handling |
+| :--- | :--- |
+| No criteria supplied | Include nothing by rule; report a note and rank by score only |
+| Design missing | Rigor weight uses the neutral 0.4 |
+| Duplicate ids | Report and keep the first |
+| Abstract absent | Match on title only and lower confidence |
+| All candidates excluded | Return empty shortlist with the tally |
+| Chinese titles | Terms are matched as plain substrings |
+
+## 7. Checklist before finishing
+1. Criteria echoed back
+2. Every exclusion has a reason
+3. Weights stated
+4. Borderline pool present
+5. PRISMA tally present
+6. `verify` printed `passed: true`
+
+## 8. Reference tables
+
+### Criteria and Scoring (z14)
+
+Criteria keys: `include` (all must appear), `exclude` (any triggers), `allowed_designs`, `year_min`, `pico` {population, intervention, comparison, outcome}.
+Score = 0.40 relevance + 0.30 rigor + 0.15 sample + 0.15 recency.
+Rigor: RCT 1.0, cohort 0.7, case-control 0.6, cross-sectional 0.45, review 0.3, case report 0.2, unknown 0.4.
+Sample = min(1, log10(n+1)/3.5); recency = clamp((year-2010)/16).
+
+## Matching notes
+Terms are matched case-insensitively as plain substrings in title, abstract and design. Provide synonyms as separate `include` entries only if any one of them is acceptable; otherwise every listed term must appear. Report which terms were missing for each excluded paper so reviewers can adjust the criteria rather than re-read the paper.
+Record the exact screening timestamp and corpus size so any downstream PRISMA flow diagram remains reproducible.
+
+### PRISMA Tally Guide (z14)
+
+Reasons are grouped by their prefix: `year`, `excluded_term`, `design_not_allowed`, `missing_include_term`.
+Report identified, screened, excluded (per reason) and included so the counts reconcile: screened = included + excluded.
+Borderline papers are excluded on exactly one reason but looked relevant; list them for a second reviewer.
+
+## Audit trail
+Keep the raw criteria object in the output so another reviewer can reproduce the screen. When two papers tie on score the one with the larger n ranks first; if still tied, the more recent year.
+
+## 9. Honesty and traceability
+Every number, label and verdict in `/app/output/result.json` must trace to a file, row, paragraph or rule in `/input`. Missing evidence is reported as `not_assessed` / `not_reported` under `uncertainties`; nothing is invented, and raw inputs are never modified.
