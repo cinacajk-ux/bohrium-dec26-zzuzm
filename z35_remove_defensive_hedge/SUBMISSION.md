@@ -1,13 +1,10 @@
-# SUBMISSION — 消除学术写作中的冗余防御性套话 (`challenge-44dab433`)
+# SUBMISSION.md — zzu-remove-defensive-hedge (challenge-44dab433)
 
 ## 好任务
-本 Skill 面向 **消除学术写作中的冗余防御性套话**（`challenge-44dab433`），解决科研流程中手工处理易出错、口径不一致、结果不可回溯的问题；明确不处理超出本地输入证据范围的臆测推断。
+论文讨论润色后常混入“先立后否的强主张”、“材料未报告的干扰因素”与“空泛防御性退让”，但清理时又绝不能误删非随机设计边界、阴性结果与真实限制。
 
 ## 好作品
-采用 **zzu-zm 规则引擎 + 单入口流水线架构**：
-- `config/rules.yaml`：声明式定义领域规则、防误伤边界与输出契约检查项；
-- `tools/pipeline.py`：提供 `scan` / `run` / `verify` 三段式子命令，执行确定性扫描、领域计算与契约核验；
-- `SKILL.md`：按 `work_draft` 模式协调脚本与 Agent 推理，确保 100% 满足 `output_contract`。
+采用规则引擎 + 单入口 `tools/pipeline.py`（`scan | run | diff-audit | verify`）：将原稿逐句分类为三类冗余设防与四类受保护边界，并通过 `diff-audit` 校验锁定片段与数值零丢失。
 
 ## 好效果
-已通过 `zzu-zm` 45 题全量本地端到端测试（`scan` -> `run` -> `verify`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在含非随机设计边界、阴性结果与无据干扰因素的合成稿件上完成 E2E 实测，准确区分可清理句与受保护句并拦截锁定片段篡改。

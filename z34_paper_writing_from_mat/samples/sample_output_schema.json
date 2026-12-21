@@ -1,5 +1,9 @@
 {
-  "case_id": "z34_paper_writing_from_mat-sample",
-  "status": "completed",
-  "challenge_id": "challenge-308a6fdc"
+  "case_id": "sample-34",
+  "status": "ok",
+  "result": {
+    "draft_md": "..."
+  },
+  "evidence": [],
+  "uncertainties": []
 }

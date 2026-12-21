@@ -1,13 +1,10 @@
-# SUBMISSION — 讨论起草中的冗余防御性表达预防 (`challenge-b54a152b`)
+# SUBMISSION.md — zzu-discussion-hedge-prevent (challenge-b54a152b)
 
 ## 好任务
-本 Skill 面向 **讨论起草中的冗余防御性表达预防**（`challenge-b54a152b`），解决科研流程中手工处理易出错、口径不一致、结果不可回溯的问题；明确不处理超出本地输入证据范围的臆测推断。
+从研究记录与提纲起草讨论初稿时，常把提纲里的“待核实问题”误写成研究既定缺陷，或夹带无据退让与冗余来源表。
 
 ## 好作品
-采用 **zzu-zm 规则引擎 + 单入口流水线架构**：
-- `config/rules.yaml`：声明式定义领域规则、防误伤边界与输出契约检查项；
-- `tools/pipeline.py`：提供 `scan` / `run` / `verify` 三段式子命令，执行确定性扫描、领域计算与契约核验；
-- `SKILL.md`：按 `work_draft` 模式协调脚本与 Agent 推理，确保 100% 满足 `output_contract`。
+采用规则引擎 + 单入口 `tools/pipeline.py`（`scan | run | check-draft | verify`）：将提纲分流为四类桶，并用 `check-draft` 拦截字数超限、正文泄露来源表以及把待核实问题写成缺陷的错误。
 
 ## 好效果
-已通过 `zzu-zm` 45 题全量本地端到端测试（`scan` -> `run` -> `verify`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在含待核实提纲项与字数预算 `[80, 140]` 的合成案例上完成 E2E 实测，成功拦截泄露表格与字数超限。

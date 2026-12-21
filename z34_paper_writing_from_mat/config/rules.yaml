@@ -1,18 +1,19 @@
+version: "1.0"
+skill: zzu-paper-writing-from-mat
 challenge_id: challenge-308a6fdc
-package: z34_paper_writing_from_mat
-output_mode: work_draft
-domain_kind: imrad
-domain_rules:
-- Cross-check every number, table, and figure in draft against raw /input materials
-- Maintain strict IMRaD section boundaries
-- Never invent citations or statistics
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Incomplete experimental results marked as gaps
-- Conflicting draft notes
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
+rules:
+  - id: R1
+    name: material_only_fact_lock
+    description: "All numbers, units, and sample sizes must trace to indexed materials."
+  - id: R2
+    name: claim_citation_binding
+    description: "Verify every citation against bibliography and claim scope."
+  - id: R3
+    name: required_section_and_gap_tags
+    description: "Mark missing required items with [GAP] instead of fabricating."
+  - id: R4
+    name: editable_delivery
+    description: "Deliver a complete editable draft, not an outline."
+  - id: R5
+    name: ungrounded_number_audit
+    description: "Audit draft numbers and citations against material_index.json."

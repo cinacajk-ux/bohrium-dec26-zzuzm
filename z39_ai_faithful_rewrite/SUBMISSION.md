@@ -1,13 +1,10 @@
-# SUBMISSION — 保留学术原意的忠实去AI味改写 (`ai-e194e609`)
+# SUBMISSION.md — zzu-ai-faithful-rewrite (ai-e194e609)
 
 ## 好任务
-本 Skill 面向 **保留学术原意的忠实去AI味改写**（`ai-e194e609`），解决科研流程中手工处理易出错、口径不一致、结果不可回溯的问题；明确不处理超出本地输入证据范围的臆测推断。
+学术稿件保真改写要求仅修改圈定段落 `E01`–`E08`，在消除 AI 套话的同时 100% 保住数字、引文落点与“拟验证/已完成”研究状态。
 
 ## 好作品
-采用 **zzu-zm 规则引擎 + 单入口流水线架构**：
-- `config/rules.yaml`：声明式定义领域规则、防误伤边界与输出契约检查项；
-- `tools/pipeline.py`：提供 `scan` / `run` / `verify` 三段式子命令，执行确定性扫描、领域计算与契约核验；
-- `SKILL.md`：按 `work_draft` 模式协调脚本与 Agent 推理，确保 100% 满足 `output_contract`。
+采用规则引擎 + 原生 `.docx` XML 解析器 `tools/pipeline.py`（`scan | run | audit-rewrite | verify`）：自动构建每段锁定账本，并用 `audit-rewrite` 拦截丢数、丢引文与状态拔高。
 
 ## 好效果
-已通过 `zzu-zm` 45 题全量本地端到端测试（`scan` -> `run` -> `verify`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在含 `E01`–`E02`、`14.2%`、`(Li et al., 2024)` 与 `拟验证` 标记的合成 `.docx` 上实测通过，成功检出丢数与状态拔高。

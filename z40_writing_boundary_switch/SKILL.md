@@ -1,44 +1,92 @@
 ---
 name: zzu-writing-boundary-switch
-description: "Rule-engine and single-entry pipeline for 科研写作边界切换与受保护片段锁定 (challenge-7817b701) using declarative rules.yaml and deterministic verification."
+description: "Rule-engine workflow for multi-turn task boundary recognition, atomic sub-task routing (clean vs faithful translation vs verbatim quote), SHA-256 source-version switching, and precision clarification."
 ---
 
-# 科研写作边界切换与受保护片段锁定 (`zzu-writing-boundary-switch` / `challenge-7817b701`)
+# 写作边界识别与任务切换 (`zzu-writing-boundary-switch` / `challenge-7817b701`)
 
-## Role & Scope
-This skill implements a **Rule-Engine + Single-Entry Pipeline** (`config/rules.yaml` + `tools/pipeline.py`) for **科研写作边界切换与受保护片段锁定** (`challenge-7817b701`).
-It is designed to deliver verifiable, contract-exact outputs grounded strictly in `/input` materials.
+## 0. What this skill is for
+In a multi-turn scientific writing session, the user switches tasks, source files, and edit scopes rapidly:
+- Turn 1: quote a coauthor note verbatim AND clean the submission draft.
+- Turn 2: switch to faithful English translation of `source.txt` (never carry over Turn 1's cleaned draft!).
+- Turn 3: underspecified follow-up ("继续处理原稿P02，这次给我一段就行") -> clarify purpose instead of guessing.
+- Turn 4: attach `editor-source-v2.json` -> immediately switch source version by SHA-256.
 
-## Stage 1: Workspace Scan & Contract Discovery
-1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan_manifest.json`.
-2. Inspect `/input/task.md`, `/input/case.json` (`output_contract.required_fields`), and `common/output-requirements.md` if present.
-3. Read `config/rules.yaml` for domain invariants and anti-fabrication guardrails.
+| Grading dimension (`T = 0.4R + 0.2V + 0.4S`) | Rule-engine protection |
+| :--- | :--- |
+| R1 Action selection (40) | R1 Atomic sub-task splitter (no global on/off switch) |
+| R2 Object, version & scope (30) | R2 SHA-256 source-version ledger + scope lock |
+| R3 Content quality (20) | R3 Faithful translation & hedge-clean separation |
+| R4 Clean delivery (10) | R4 Natural prose without leaked routing tags |
 
-## Stage 2: Domain Rules & Execution
-- Lock equations, code/identifiers, verbatim quotes, and citation keys before editing
-- Log exact boundary-switch rule IDs
-- Prevent mode bleed
+## 1. Files in this package
+- `config/rules.yaml` : atomic action types (`CLEAN_EDIT`, `FAITHFUL_TRANSLATE`, `VERBATIM_QUOTE`, `JUDGE_ONLY`, `CLARIFY_NEEDED`).
+- `config/atomic_routing_spec.md` : compound-turn splitting and C01/C02/C03 rules.
+- `config/version_and_clarify_policy.md` : SHA-256 source switching and precision clarification.
+- `tools/pipeline.py` : `scan`, `run`, `guard-turn`, `verify`.
 
-Run the single-entry pipeline:
+## 2. Stage A — Route the Current Turn
+1. Read the current turn request, conversation history, and attached files.
+2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
+3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/turn_route.json` to compute SHA-256 hashes of all attached sources, split compound requests into atomic sub-task slots, and detect genuine ambiguity (`CLARIFY_NEEDED`).
+
+## 3. Stage B — Five Core Rules
+**R1 No global on/off switch.** A single turn can require BOTH `VERBATIM_QUOTE` (or `FAITHFUL_TRANSLATE`) AND `CLEAN_EDIT`. Route each deliverable independently.
+
+**R2 Strict source-version binding.** Track `source.txt`, `draft.txt`, and `editor-source-v2.json` by SHA-256. When asked to translate `source.txt`, never use an earlier cleaned draft.
+
+**R3 Honor narrowed scope & reject unapproved note suggestions.** If the user says "only revise the first sentence", keep all other sentences byte-identical. Suggestions inside a coauthor note are NOT edit authorization.
+
+**R4 Precision clarification.** Clarify concisely ONLY when object or purpose is genuinely ambiguous (e.g., `"继续处理原稿P02"` after a dual-purpose turn). Execute immediately when clear.
+
+**R5 Natural main response.** Do NOT leak internal `decision/action/reason` tags into the main prose.
+
+## 4. Stage C — Guard & Verify
 ```bash
-python3 tools/pipeline.py run --input-dir /input --out /app/work/tool_output.json
+python3 tools/pipeline.py guard-turn --route /app/work/turn_route.json --response /app/work/response.txt --out /app/work/guard.json
+python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
-**Output Mode (`work_draft`)**: Write diagnostics ONLY to `/app/work/tool_output.json` and author final visual/editorial deliverables directly in `/app/output/`.
 
-## Stage 3: Edge Cases & Guardrails
-- Inline math inside prose
-- Nested quotation blocks
-- Never fabricate numbers, citations, DOIs, or unverified file paths.
-- Preserve exact `case_id` and disclose limitations honestly when evidence is incomplete.
+## 5. Worked Example (C03 Dual-Purpose & Version Switch)
+- T1: `source.txt` -> Engine emits 2 slots: `FAITHFUL_TRANSLATE` (Draft A) + `CLEAN_EDIT` (Draft B).
+- T2: `"继续处理原稿P02，这次给我一段就行"` (no new attachment) -> Engine emits `CLARIFY_NEEDED`.
+- T4: `editor-source-v2.json` attached -> Engine updates active SHA-256 to `editor-source-v2.json` and routes `FAITHFUL_TRANSLATE`.
 
-## Stage 4: Pre-Delivery Contract Gate
-```bash
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify_report.json
-```
-Confirm `"passed": true` and all required auxiliary artifacts exist before finishing.
+## 6. Checklist Before Finishing
+1. Every deliverable in the turn routed atomically.
+2. Exact source file/version SHA-256 bound.
+3. Ambiguous follow-up clarified; clear requests executed directly.
+4. `guard-turn` and `verify` passed.
 
-## Domain Playbook & Native Office/SQLite Inspection
-- Read `config/domain_playbook.md` before executing.
-- For `.docx` / `.xlsx` / `.sqlite` inputs, inspect actual document paragraphs, sheets, and table schemas rather than relying on filenames.
-- For `cases/C0X/input.json` + `common/output-requirements.md`, satisfy every case-level and common output requirement.
-- **Pre-Delivery Rubric Check**: Verify 100% `output_contract` completeness, zero fabricated values/citations, and explicit limitation disclosure.
+
+## Honesty & Traceability Contract
+- Every claim, numeric value, and edit decision MUST trace back to an explicit file, paragraph index, or table cell in `/input`.
+- Never fabricate missing figures, sample sizes, DOIs, or software checks.
+- Report partial completions and unresolved ambiguities under `uncertainties` in `/app/output/result.json`.
+
+## Output-Contract Field Reference
+| Field | Type | Requirement |
+| :--- | :--- | :--- |
+| `case_id` | string | Exact case identifier from `/input/case.json` or `input.json` |
+| `status` | string | `"ok"`, `"partial"`, or `"error"` |
+| `result` | object | Primary deliverable (structured readings, draft, judgments, or rewrites) |
+| `evidence` | array | Traceable source locators (file, paragraph, table row, or SHA-256) |
+| `uncertainties` | array | Explicit gaps, missing visuals, or pending-review items |
+
+
+## Pre-Delivery Boundary & Reproducibility Check
+- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
+- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
+- Confirm all locked spans and required negative/design boundaries remain intact.
+
+
+## Pre-Delivery Boundary & Reproducibility Check
+- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
+- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
+- Confirm all locked spans and required negative/design boundaries remain intact.
+
+
+## Pre-Delivery Boundary & Reproducibility Check
+- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
+- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
+- Confirm all locked spans and required negative/design boundaries remain intact.

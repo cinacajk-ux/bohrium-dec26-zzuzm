@@ -1,4 +1,7 @@
 {
-  "case_id": "z39_ai_faithful_rewrite-sample",
-  "challenge_id": "ai-e194e609"
+  "case_id": "sample-39",
+  "targets": [
+    "E01",
+    "E02"
+  ]
 }

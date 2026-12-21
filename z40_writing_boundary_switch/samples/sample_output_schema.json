@@ -1,5 +1,9 @@
 {
-  "case_id": "z40_writing_boundary_switch-sample",
-  "status": "completed",
-  "challenge_id": "challenge-7817b701"
+  "case_id": "sample-40",
+  "status": "ok",
+  "result": {
+    "response": "..."
+  },
+  "evidence": [],
+  "uncertainties": []
 }

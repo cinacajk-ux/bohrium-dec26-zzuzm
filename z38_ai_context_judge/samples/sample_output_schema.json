@@ -1,5 +1,9 @@
 {
-  "case_id": "z38_ai_context_judge-sample",
-  "status": "completed",
-  "challenge_id": "ai-53cb5f80"
+  "case_id": "sample-38",
+  "status": "ok",
+  "result": {
+    "judgments": []
+  },
+  "evidence": [],
+  "uncertainties": []
 }

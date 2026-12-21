@@ -1,5 +1,9 @@
 {
-  "case_id": "z35_remove_defensive_hedge-sample",
-  "status": "completed",
-  "challenge_id": "challenge-44dab433"
+  "case_id": "sample-35",
+  "status": "ok",
+  "result": {
+    "text": "..."
+  },
+  "evidence": [],
+  "uncertainties": []
 }

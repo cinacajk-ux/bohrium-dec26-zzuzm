@@ -1,13 +1,10 @@
-# SUBMISSION — 基于科研材料的IMRaD论文起草 (`challenge-308a6fdc`)
+# SUBMISSION.md — zzu-paper-writing-from-mat (challenge-308a6fdc)
 
 ## 好任务
-本 Skill 面向 **基于科研材料的IMRaD论文起草**（`challenge-308a6fdc`），解决科研流程中手工处理易出错、口径不一致、结果不可回溯的问题；明确不处理超出本地输入证据范围的臆测推断。
+依据分散实验记录、表格与文献材料起草学术论文章节时，常出现“编造未报告数值”、“引用与论断错配”、“缺少必备声明”或“只给提纲不给可编辑正文”等问题。
 
 ## 好作品
-采用 **zzu-zm 规则引擎 + 单入口流水线架构**：
-- `config/rules.yaml`：声明式定义领域规则、防误伤边界与输出契约检查项；
-- `tools/pipeline.py`：提供 `scan` / `run` / `verify` 三段式子命令，执行确定性扫描、领域计算与契约核验；
-- `SKILL.md`：按 `work_draft` 模式协调脚本与 Agent 推理，确保 100% 满足 `output_contract`。
+采用规则引擎 + 单入口 `tools/pipeline.py`（`scan | run | audit-draft | verify`）：支持 `.docx` XML、`.csv/.tsv`、`.md/.bib` 的多格式事实与引文索引，并提供 `audit-draft` 自动核查成稿中的无据数字与孤立引文，缺失项统一显式标注 `[GAP]`。
 
 ## 好效果
-已通过 `zzu-zm` 45 题全量本地端到端测试（`scan` -> `run` -> `verify`）及 `verify_all_submissions.py` 合规与 YAML 解析校验；平台正式测试表现以评测结果为准。
+已在合成 `.docx` + `.csv` + `.md` 材料与含故意错误数字/引文的草稿上完成 E2E 实测，成功检出 `ungrounded_numbers` 与 `orphan_citations`。

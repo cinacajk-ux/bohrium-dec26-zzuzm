@@ -1,4 +1,4 @@
 {
-  "case_id": "z40_writing_boundary_switch-sample",
-  "challenge_id": "challenge-7817b701"
+  "case_id": "sample-40",
+  "request": "Translate source.txt faithfully"
 }

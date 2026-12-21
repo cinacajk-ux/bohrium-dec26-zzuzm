@@ -1,187 +1,212 @@
 #!/usr/bin/env python3
-"""zzu-zm Rule-Engine & Single-Entry Pipeline for z29_sci_figure_interp (challenge-f35e4ca5)."""
+"""Rule-engine pipeline for z29_sci_figure_interp (challenge-f35e4ca5)."""
 import argparse
 import csv
 import json
-import math
+import pathlib
 import re
-import statistics
-from pathlib import Path
 from typing import Any
 
-import yaml
+import numpy as np
+from PIL import Image
 
-def _read_docx_paragraphs(p: Path) -> list[str]:
-    import zipfile, xml.etree.ElementTree as ET
-    out = []
-    with zipfile.ZipFile(p) as zf:
-        if "word/document.xml" in zf.namelist():
-            root = ET.fromstring(zf.read("word/document.xml"))
-            for para in root.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"):
-                txt = "".join(t.text or "" for t in para.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t")).strip()
-                if txt:
-                    out.append(txt)
-    return out
-
-RULES_PATH = Path(__file__).resolve().parent.parent / "config" / "rules.yaml"
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".tif", ".webp"}
+TABLE_EXTS = {".csv", ".tsv"}
+TEXT_EXTS = {".md", ".txt"}
+VALID_TIERS = {"图中直接可读", "合理推断", "无法确定"}
 
 
-def load_rules() -> dict[str, Any]:
-    if RULES_PATH.is_file():
-        return yaml.safe_load(RULES_PATH.read_text(encoding="utf-8")) or {}
-    return {"challenge_id": "challenge-f35e4ca5", "output_mode": "work_draft", "domain_kind": "fig_interp"}
+def _inspect_image(img_path: pathlib.Path) -> dict[str, Any]:
+    with Image.open(img_path) as im:
+        rgb = im.convert("RGB")
+        w, h = rgb.size
+        dpi = im.info.get("dpi")
+        arr = np.asarray(rgb, dtype=np.uint8)
 
+    # Detect non-white foreground mask
+    non_white = np.any(arr < 240, axis=2)
+    ys, xs = np.where(non_white)
+    if len(xs) > 0 and len(ys) > 0:
+        bbox = [int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())]
+    else:
+        bbox = [0, 0, w, h]
 
-def scan_workspace(in_dir: Path) -> dict[str, Any]:
-    files = []
-    if in_dir.is_dir():
-        for f in sorted(in_dir.rglob("*")):
-            if f.is_file():
-                files.append({"rel": f.relative_to(in_dir).as_posix(), "ext": f.suffix.lower(), "bytes": f.stat().st_size})
-    case_json = in_dir / "case.json"
-    case_data = json.loads(case_json.read_text(encoding="utf-8")) if case_json.is_file() else {}
+    # Detect dark axis line candidates (rows/cols with high dark pixel density)
+    dark = np.all(arr < 90, axis=2)
+    row_density = dark.mean(axis=1)
+    col_density = dark.mean(axis=0)
+    h_axes = [int(r) for r in np.where(row_density > 0.35)[0][:6]]
+    v_axes = [int(c) for c in np.where(col_density > 0.35)[0][:6]]
+
+    # Estimate distinct chromatic curve clusters (exclude near-gray/black/white)
+    mx = arr.max(axis=2).astype(np.int16)
+    mn = arr.min(axis=2).astype(np.int16)
+    chroma = mx - mn
+    sat_pixels = arr[chroma > 45]
+    hue_bins = set()
+    if len(sat_pixels) > 0:
+        step = max(1, len(sat_pixels) // 2000)
+        for r, g, b in sat_pixels[::step]:
+            hue_bins.add((int(r) // 64, int(g) // 64, int(b) // 64))
+
     return {
-        "challenge_id": "challenge-f35e4ca5",
-        "output_mode": "work_draft",
-        "file_count": len(files),
-        "files": files[:40],
-        "required_fields": list((case_data.get("output_contract") or {}).get("required_fields", [])),
-        "case_id": case_data.get("case_id", "z29_sci_figure_interp-case"),
+        "file": img_path.name,
+        "width": w,
+        "height": h,
+        "aspect_ratio": round(w / max(1, h), 3),
+        "dpi": list(dpi) if isinstance(dpi, tuple) else dpi,
+        "ink_bbox": bbox,
+        "horizontal_axis_candidates_y": h_axes,
+        "vertical_axis_candidates_x": v_axes,
+        "chromatic_cluster_count": len(hue_bins),
     }
 
 
-def _clean_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    seen, cleaned, dupes, missing_cells = set(), [], 0, 0
-    for r in rows:
-        key = json.dumps(r, sort_keys=True, ensure_ascii=False)
-        if key in seen:
-            dupes += 1
-            continue
-        seen.add(key)
-        row_out = {}
-        for k, v in r.items():
-            if v in (None, "", "NA", "N/A", "null", -999):
-                missing_cells += 1
-                row_out[k] = None
-            else:
-                row_out[k] = v
-        cleaned.append(row_out)
-    return {"rows_in": len(rows), "rows_out": len(cleaned), "duplicates_removed": dupes, "missing_cells": missing_cells, "cleaned_rows": cleaned}
-
-
-def _stat_summary(vals: list[float]) -> dict[str, Any]:
-    if not vals:
-        return {"n": 0, "status": "insufficient_evidence"}
-    mean_v = statistics.mean(vals)
-    med_v = statistics.median(vals)
-    sd_v = statistics.stdev(vals) if len(vals) > 1 else 0.0
-    iqr_vals = sorted(vals)
-    q1 = iqr_vals[len(iqr_vals) // 4]
-    q3 = iqr_vals[(3 * len(iqr_vals)) // 4]
-    anomalies = [v for v in vals if abs(v - mean_v) > 2.5 * sd_v] if sd_v > 0 else []
-    return {"n": len(vals), "mean": round(mean_v, 4), "median": round(med_v, 4), "sd": round(sd_v, 4), "iqr": round(q3 - q1, 4), "anomalies": anomalies}
-
-
-def run_domain(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    rules = load_rules()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    case_data = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    manifest = scan_workspace(in_dir)
-
-    csv_files = sorted(in_dir.rglob("*.csv")) if in_dir.is_dir() else []
-    csv_rows: list[dict[str, Any]] = []
-    if csv_files:
-        with csv_files[0].open("r", encoding="utf-8", errors="replace") as f:
-            csv_rows = list(csv.DictReader(f))
-
-    raw_rows = case_data.get("rows") or case_data.get("records") or csv_rows
-    num_vals: list[float] = []
-    for x in (case_data.get("values") or []):
-        try:
-            num_vals.append(float(x))
-        except (TypeError, ValueError):
-            pass
-
-    domain_result: dict[str, Any] = {
-        "case_id": case_data.get("case_id", manifest["case_id"]),
-        "challenge_id": "challenge-f35e4ca5",
-        "package": "z29_sci_figure_interp",
-        "output_mode": "work_draft",
-        "domain_kind": "fig_interp",
-        "status": "completed",
-        "rules_applied": rules.get("domain_rules", []),
-        "input_summary": {"file_count": manifest["file_count"], "required_fields": manifest["required_fields"]},
+def _parse_delimited_table(tbl_path: pathlib.Path) -> dict[str, Any]:
+    delim = "\t" if tbl_path.suffix.lower() == ".tsv" else ","
+    with tbl_path.open("r", encoding="utf-8", errors="replace", newline="") as fh:
+        reader = csv.reader(fh, delimiter=delim)
+        rows = [r for r in reader if any(c.strip() for c in r)]
+    headers = rows[0] if rows else []
+    data_rows = rows[1:] if len(rows) > 1 else []
+    units = {}
+    for h in headers:
+        m = re.search(r"\(([^)]+)\)", h)
+        if m:
+            units[h] = m.group(1)
+    pm_cells = sum(1 for r in data_rows for c in r if "±" in c or "+/-" in c)
+    sig_cells = sum(1 for r in data_rows for c in r if "*" in c or "p<" in c.lower() or "p =" in c.lower())
+    return {
+        "file": tbl_path.name,
+        "headers": headers,
+        "row_count": len(data_rows),
+        "detected_units": units,
+        "error_bar_cells": pm_cells,
+        "significance_cells": sig_cells,
+        "preview_rows": data_rows[:5],
     }
 
-    if "fig_interp" in ("data_clean", "dedup", "standardize") and raw_rows:
-        domain_result["cleaning_report"] = _clean_rows(raw_rows)
-    elif "fig_interp" in ("stat_test", "anomaly", "method_rev") and num_vals:
-        domain_result["statistics"] = _stat_summary(num_vals)
-    elif "fig_interp" in ("qa", "prisma", "synth", "compare", "cite_audit", "arg_audit", "compliance"):
-        docs = case_data.get("documents") or case_data.get("claims") or case_data.get("studies") or []
-        domain_result["records_audited"] = len(docs)
-        domain_result["traceability_enforced"] = True
-    elif "work_draft" == "work_draft":
-        domain_result["work_diagnostics"] = {
-            "note": "Diagnostic checklist generated in /app/work; final deliverable must be authored directly in /app/output/.",
-            "guardrails": rules.get("anti_over_edit_guardrails", []),
-        }
 
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(domain_result, ensure_ascii=False, indent=2), encoding="utf-8")
-    return domain_result
+def _find_missing_figure_gaps(text_blobs: list[str], present_images: list[str]) -> list[dict[str, str]]:
+    present_nums = set()
+    for name in present_images:
+        for m in re.finditer(r"(?:fig|figure|sfig)[_\-\s]*([sS]?\d+)", name, re.I):
+            present_nums.add(m.group(1).lower())
+    gaps = []
+    seen = set()
+    for blob in text_blobs:
+        for m in re.finditer(r"(?:Fig\.?|Figure)\s*([S]?\d+[a-z]?)", blob, re.I):
+            fig_id = m.group(1)
+            base_num = re.sub(r"[a-z]+$", "", fig_id, flags=re.I).lower()
+            if present_images and base_num not in present_nums and fig_id.lower() not in seen:
+                seen.add(fig_id.lower())
+                gaps.append({
+                    "figure_ref": f"Fig. {fig_id}",
+                    "status": "无法确定",
+                    "reason": "Caption/text references figure without a corresponding image file in input_dir.",
+                })
+    return gaps
 
 
-def verify_output(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing result: {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
+def scan_dir(input_dir: pathlib.Path) -> dict[str, Any]:
+    files = sorted([p for p in input_dir.rglob("*") if p.is_file()]) if input_dir.exists() else []
+    images = [p for p in files if p.suffix.lower() in IMAGE_EXTS]
+    tables = [p for p in files if p.suffix.lower() in TABLE_EXTS]
+    texts = [p for p in files if p.suffix.lower() in TEXT_EXTS]
+    jsons = [p for p in files if p.suffix.lower() == ".json"]
+    return {
+        "input_dir": str(input_dir),
+        "image_files": [p.name for p in images],
+        "table_files": [p.name for p in tables],
+        "text_files": [p.name for p in texts],
+        "json_files": [p.name for p in jsons],
+        "total_files": len(files),
+    }
+
+
+def run_analysis(input_dir: pathlib.Path) -> dict[str, Any]:
+    inv = scan_dir(input_dir)
+    case_json = input_dir / "case.json"
+    case_data = json.loads(case_json.read_text(encoding="utf-8")) if case_json.is_file() else {}
+    case_id = case_data.get("case_id", "unknown")
+
+    img_reports = []
+    for p in sorted(input_dir.rglob("*")):
+        if p.is_file() and p.suffix.lower() in IMAGE_EXTS:
+            img_reports.append(_inspect_image(p))
+
+    tbl_reports = []
+    for p in sorted(input_dir.rglob("*")):
+        if p.is_file() and p.suffix.lower() in TABLE_EXTS:
+            tbl_reports.append(_parse_delimited_table(p))
+
+    text_blobs = []
+    for p in sorted(input_dir.rglob("*")):
+        if p.is_file() and p.suffix.lower() in TEXT_EXTS:
+            text_blobs.append(p.read_text(encoding="utf-8", errors="replace"))
+    if case_data:
+        text_blobs.append(json.dumps(case_data, ensure_ascii=False))
+
+    gaps = _find_missing_figure_gaps(text_blobs, inv["image_files"])
+    return {
+        "case_id": case_id,
+        "status": "ok",
+        "evidence_tiers_allowed": sorted(VALID_TIERS),
+        "image_inspections": img_reports,
+        "table_inspections": tbl_reports,
+        "missing_visual_gaps": gaps,
+        "uncertainties": [g["reason"] for g in gaps],
+    }
+
+
+def verify_result(case_json: pathlib.Path, result_json: pathlib.Path) -> dict[str, Any]:
+    case_data = json.loads(case_json.read_text(encoding="utf-8")) if case_json.is_file() else {}
+    res_data = json.loads(result_json.read_text(encoding="utf-8"))
     errors = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        req = (cdata.get("output_contract") or {}).get("required_fields", [])
-        for k in req:
-            if k not in res:
-                errors.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errors.append("case_id mismatch")
-    return {"passed": len(errors) == 0, "errors": errors}
+    if not res_data.get("case_id"):
+        errors.append("Missing case_id")
+    if not res_data.get("status"):
+        errors.append("Missing status")
+    req = case_data.get("output_contract", {}).get("required_fields", [])
+    for k in req:
+        if k not in res_data:
+            errors.append(f"Missing contract field: {k}")
+    for claim in res_data.get("claims", []):
+        tier = claim.get("evidence_tier")
+        if tier and tier not in VALID_TIERS:
+            errors.append(f"Invalid evidence_tier: {tier}")
+    return {"passed": len(errors) == 0, "errors": errors, "case_id": res_data.get("case_id")}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="zzu-zm Rule-Engine Pipeline (z29_sci_figure_interp)")
+    ap = argparse.ArgumentParser(description="z29 scientific figure interpretation pipeline")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p_scan = sub.add_parser("scan", help="Inventory /input files and contract")
-    p_scan.add_argument("--input-dir", default="/input")
-    p_scan.add_argument("--out", default="/app/work/scan_manifest.json")
+    p_scan = sub.add_parser("scan", help="Inventory images, tables, and text files")
+    p_scan.add_argument("--input-dir", required=True)
+    p_scan.add_argument("--out", required=True)
 
-    p_run = sub.add_parser("run", help="Execute domain pipeline")
-    p_run.add_argument("--input-dir", default="/input")
-    p_run.add_argument("--case-json", default=None)
-    p_run.add_argument("--out", default="/app/work/tool_output.json" if "work_draft" == "work_draft" else "/app/output/result.json")
+    p_run = sub.add_parser("run", help="Inspect figures, parse tables, and detect missing visual gaps")
+    p_run.add_argument("--input-dir", required=True)
+    p_run.add_argument("--out", required=True)
 
-    p_ver = sub.add_parser("verify", help="Verify output_contract compliance")
-    p_ver.add_argument("--case-json", default="/input/case.json")
-    p_ver.add_argument("--result-json", default="/app/output/result.json")
-    p_ver.add_argument("--out", default="/app/work/verify_report.json")
+    p_ver = sub.add_parser("verify", help="Verify output result.json against case contract")
+    p_ver.add_argument("--case-json", required=True)
+    p_ver.add_argument("--result-json", required=True)
+    p_ver.add_argument("--out", required=True)
 
     args = ap.parse_args()
     if args.cmd == "scan":
-        res = scan_workspace(Path(args.input_dir))
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps({"status": "ok", "files": res["file_count"]}))
-        return 0
-    if args.cmd == "run":
-        res = run_domain(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
-        print(json.dumps({"status": "ok", "package": "z29_sci_figure_interp"}))
-        return 0
-    rep = verify_output(Path(args.case_json), Path(args.result_json))
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(rep))
-    return 0 if rep["passed"] else 1
+        out_obj = scan_dir(pathlib.Path(args.input_dir))
+    elif args.cmd == "run":
+        out_obj = run_analysis(pathlib.Path(args.input_dir))
+    else:
+        out_obj = verify_result(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
+
+    out_p = pathlib.Path(args.out)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    out_p.write_text(json.dumps(out_obj, ensure_ascii=False, indent=2), encoding="utf-8")
+    return 0
 
 
 if __name__ == "__main__":

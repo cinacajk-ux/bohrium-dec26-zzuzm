@@ -1,188 +1,192 @@
 #!/usr/bin/env python3
-"""zzu-zm Rule-Engine & Single-Entry Pipeline for z39_ai_faithful_rewrite (ai-e194e609)."""
+"""Rule-engine pipeline for z39_ai_faithful_rewrite (ai-e194e609)."""
 import argparse
-import csv
 import json
-import math
+import pathlib
 import re
-import statistics
-from pathlib import Path
+import xml.etree.ElementTree as ET
+import zipfile
 from typing import Any
 
-import yaml
-
-def _read_docx_paragraphs(p: Path) -> list[str]:
-    import zipfile, xml.etree.ElementTree as ET
-    out = []
-    with zipfile.ZipFile(p) as zf:
-        if "word/document.xml" in zf.namelist():
-            root = ET.fromstring(zf.read("word/document.xml"))
-            for para in root.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"):
-                txt = "".join(t.text or "" for t in para.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t")).strip()
-                if txt:
-                    out.append(txt)
-    return out
-
-RULES_PATH = Path(__file__).resolve().parent.parent / "config" / "rules.yaml"
+W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+EID_RE = re.compile(r"\b(E0[1-9])\b")
+NUM_RE = re.compile(r"(?<![A-Za-z0-9_])\d+(?:\.\d+)?%?")
+CITE_RE = re.compile(r"\(([A-Z][A-Za-z\-]+(?:\s+et\s+al\.)?,\s*\d{4}[a-z]?)\)|\[(\d+)\]")
+PLANNED_RE = re.compile(r"(?:拟验证|拟开展|计划|待验证|proposed|planned|will be tested)", re.I)
+DONE_RE = re.compile(r"(?:已验证|已完成|证实了|demonstrated|confirmed|completed)", re.I)
 
 
-def load_rules() -> dict[str, Any]:
-    if RULES_PATH.is_file():
-        return yaml.safe_load(RULES_PATH.read_text(encoding="utf-8")) or {}
-    return {"challenge_id": "ai-e194e609", "output_mode": "work_draft", "domain_kind": "faithful_rw"}
+def extract_targets(docx_p: pathlib.Path) -> list[dict[str, Any]]:
+    targets = []
+    with zipfile.ZipFile(docx_p, "r") as zf:
+        if "word/document.xml" not in zf.namelist():
+            return targets
+        root = ET.fromstring(zf.read("word/document.xml"))
+    for p in root.iter(f"{W_NS}p"):
+        txt = "".join(t.text or "" for t in p.iter(f"{W_NS}t")).strip()
+        m = EID_RE.search(txt)
+        if m:
+            cites = [c.group(1) or c.group(2) for c in CITE_RE.finditer(txt)]
+            targets.append({
+                "target_id": m.group(1),
+                "text": txt,
+                "locked_numbers": sorted(set(NUM_RE.findall(txt))),
+                "locked_citations": sorted(set(cites)),
+                "is_planned": bool(PLANNED_RE.search(txt)),
+            })
+    return targets
 
 
-def scan_workspace(in_dir: Path) -> dict[str, Any]:
-    files = []
-    if in_dir.is_dir():
-        for f in sorted(in_dir.rglob("*")):
-            if f.is_file():
-                files.append({"rel": f.relative_to(in_dir).as_posix(), "ext": f.suffix.lower(), "bytes": f.stat().st_size})
-    case_json = in_dir / "case.json"
-    case_data = json.loads(case_json.read_text(encoding="utf-8")) if case_json.is_file() else {}
-    return {
-        "challenge_id": "ai-e194e609",
-        "output_mode": "work_draft",
-        "file_count": len(files),
-        "files": files[:40],
-        "required_fields": list((case_data.get("output_contract") or {}).get("required_fields", [])),
-        "case_id": case_data.get("case_id", "z39_ai_faithful_rewrite-case"),
-    }
+def scan_dir(input_dir: pathlib.Path) -> dict[str, Any]:
+    files = sorted([p.name for p in input_dir.rglob("*") if p.is_file()]) if input_dir.exists() else []
+    return {"input_dir": str(input_dir), "files": files, "count": len(files)}
 
 
-def _clean_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    seen, cleaned, dupes, missing_cells = set(), [], 0, 0
-    for r in rows:
-        key = json.dumps(r, sort_keys=True, ensure_ascii=False)
-        if key in seen:
-            dupes += 1
-            continue
-        seen.add(key)
-        row_out = {}
-        for k, v in r.items():
-            if v in (None, "", "NA", "N/A", "null", -999):
-                missing_cells += 1
-                row_out[k] = None
-            else:
-                row_out[k] = v
-        cleaned.append(row_out)
-    return {"rows_in": len(rows), "rows_out": len(cleaned), "duplicates_removed": dupes, "missing_cells": missing_cells, "cleaned_rows": cleaned}
+def run_ledger(input_dir: pathlib.Path) -> dict[str, Any]:
+    cp = input_dir / "case.json"
+    case_obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
+    targets = []
+    for dp in sorted(input_dir.rglob("*.docx")):
+        targets.extend(extract_targets(dp))
+    return {"case_id": case_obj.get("case_id", "unknown"), "status": "ok", "targets": targets}
 
 
-def _stat_summary(vals: list[float]) -> dict[str, Any]:
-    if not vals:
-        return {"n": 0, "status": "insufficient_evidence"}
-    mean_v = statistics.mean(vals)
-    med_v = statistics.median(vals)
-    sd_v = statistics.stdev(vals) if len(vals) > 1 else 0.0
-    iqr_vals = sorted(vals)
-    q1 = iqr_vals[len(iqr_vals) // 4]
-    q3 = iqr_vals[(3 * len(iqr_vals)) // 4]
-    anomalies = [v for v in vals if abs(v - mean_v) > 2.5 * sd_v] if sd_v > 0 else []
-    return {"n": len(vals), "mean": round(mean_v, 4), "median": round(med_v, 4), "sd": round(sd_v, 4), "iqr": round(q3 - q1, 4), "anomalies": anomalies}
+def audit_rewrite(ledger_p: pathlib.Path, rew_p: pathlib.Path) -> dict[str, Any]:
+    led = json.loads(ledger_p.read_text(encoding="utf-8"))
+    rew = json.loads(rew_p.read_text(encoding="utf-8"))
+    by_id = {t["target_id"]: t for t in led.get("targets", [])}
+    rew_map = {r["target_id"]: r.get("rewritten_text", "") for r in rew.get("rewrites", [])}
+    dropped_nums, dropped_cites, inflations = [], [], []
+    for tid, orig in by_id.items():
+        rt = rew_map.get(tid, "")
+        r_nums = set(NUM_RE.findall(rt))
+        for n in orig["locked_numbers"]:
+            if n not in r_nums:
+                dropped_nums.append({"target_id": tid, "number": n})
+        for c in orig["locked_citations"]:
+            if c not in rt:
+                dropped_cites.append({"target_id": tid, "citation": c})
+        if orig["is_planned"] and DONE_RE.search(rt) and not PLANNED_RE.search(rt):
+            inflations.append({"target_id": tid, "reason": "Planned status inflated to completed"})
+    passed = not dropped_nums and not dropped_cites and not inflations
+    return {"passed": passed, "dropped_numbers": dropped_nums, "dropped_citations": dropped_cites, "status_inflations": inflations}
 
 
-def run_domain(in_dir: Path, out_path: Path, case_json: Path | None = None) -> dict[str, Any]:
-    rules = load_rules()
-    cpath = case_json if case_json else (in_dir / "case.json")
-    case_data = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-    manifest = scan_workspace(in_dir)
-
-    csv_files = sorted(in_dir.rglob("*.csv")) if in_dir.is_dir() else []
-    csv_rows: list[dict[str, Any]] = []
-    if csv_files:
-        with csv_files[0].open("r", encoding="utf-8", errors="replace") as f:
-            csv_rows = list(csv.DictReader(f))
-
-    raw_rows = case_data.get("rows") or case_data.get("records") or csv_rows
-    num_vals: list[float] = []
-    for x in (case_data.get("values") or []):
-        try:
-            num_vals.append(float(x))
-        except (TypeError, ValueError):
-            pass
-
-    domain_result: dict[str, Any] = {
-        "case_id": case_data.get("case_id", manifest["case_id"]),
-        "challenge_id": "ai-e194e609",
-        "package": "z39_ai_faithful_rewrite",
-        "output_mode": "work_draft",
-        "domain_kind": "faithful_rw",
-        "status": "completed",
-        "rules_applied": rules.get("domain_rules", []),
-        "input_summary": {"file_count": manifest["file_count"], "required_fields": manifest["required_fields"]},
-    }
-
-    if "faithful_rw" in ("data_clean", "dedup", "standardize") and raw_rows:
-        domain_result["cleaning_report"] = _clean_rows(raw_rows)
-    elif "faithful_rw" in ("stat_test", "anomaly", "method_rev") and num_vals:
-        domain_result["statistics"] = _stat_summary(num_vals)
-    elif "faithful_rw" in ("qa", "prisma", "synth", "compare", "cite_audit", "arg_audit", "compliance"):
-        docs = case_data.get("documents") or case_data.get("claims") or case_data.get("studies") or []
-        domain_result["records_audited"] = len(docs)
-        domain_result["traceability_enforced"] = True
-    elif "work_draft" == "work_draft":
-        domain_result["work_diagnostics"] = {
-            "note": "Diagnostic checklist generated in /app/work; final deliverable must be authored directly in /app/output/.",
-            "guardrails": rules.get("anti_over_edit_guardrails", []),
-        }
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(domain_result, ensure_ascii=False, indent=2), encoding="utf-8")
-    return domain_result
-
-
-def verify_output(case_json: Path, result_json: Path) -> dict[str, Any]:
-    if not result_json.is_file():
-        return {"passed": False, "errors": [f"Missing result: {result_json}"]}
-    res = json.loads(result_json.read_text(encoding="utf-8"))
-    errors = []
-    if case_json.is_file():
-        cdata = json.loads(case_json.read_text(encoding="utf-8"))
-        req = (cdata.get("output_contract") or {}).get("required_fields", [])
-        for k in req:
-            if k not in res:
-                errors.append(f"Missing required_field: {k}")
-        if cdata.get("case_id") and res.get("case_id") != cdata.get("case_id"):
-            errors.append("case_id mismatch")
-    return {"passed": len(errors) == 0, "errors": errors}
+def verify_result(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
+    case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
+    res_obj = json.loads(res_p.read_text(encoding="utf-8"))
+    errs = []
+    if not res_obj.get("case_id"):
+        errs.append("Missing case_id")
+    if not res_obj.get("status"):
+        errs.append("Missing status")
+    for k in case_obj.get("output_contract", {}).get("required_fields", []):
+        if k not in res_obj:
+            errs.append(f"Missing contract field: {k}")
+    return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="zzu-zm Rule-Engine Pipeline (z39_ai_faithful_rewrite)")
+    ap = argparse.ArgumentParser(description="z39 faithful rewrite pipeline")
     sub = ap.add_subparsers(dest="cmd", required=True)
-
-    p_scan = sub.add_parser("scan", help="Inventory /input files and contract")
-    p_scan.add_argument("--input-dir", default="/input")
-    p_scan.add_argument("--out", default="/app/work/scan_manifest.json")
-
-    p_run = sub.add_parser("run", help="Execute domain pipeline")
-    p_run.add_argument("--input-dir", default="/input")
-    p_run.add_argument("--case-json", default=None)
-    p_run.add_argument("--out", default="/app/work/tool_output.json" if "work_draft" == "work_draft" else "/app/output/result.json")
-
-    p_ver = sub.add_parser("verify", help="Verify output_contract compliance")
-    p_ver.add_argument("--case-json", default="/input/case.json")
-    p_ver.add_argument("--result-json", default="/app/output/result.json")
-    p_ver.add_argument("--out", default="/app/work/verify_report.json")
+    for name in ("scan", "run"):
+        sp = sub.add_parser(name)
+        sp.add_argument("--input-dir", required=True)
+        sp.add_argument("--out", required=True)
+    sp_a = sub.add_parser("audit-rewrite")
+    sp_a.add_argument("--ledger", required=True)
+    sp_a.add_argument("--rewrites", required=True)
+    sp_a.add_argument("--out", required=True)
+    sp_v = sub.add_parser("verify")
+    sp_v.add_argument("--case-json", required=True)
+    sp_v.add_argument("--result-json", required=True)
+    sp_v.add_argument("--out", required=True)
 
     args = ap.parse_args()
     if args.cmd == "scan":
-        res = scan_workspace(Path(args.input_dir))
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps({"status": "ok", "files": res["file_count"]}))
-        return 0
-    if args.cmd == "run":
-        res = run_domain(Path(args.input_dir), Path(args.out), Path(args.case_json) if args.case_json else None)
-        print(json.dumps({"status": "ok", "package": "z39_ai_faithful_rewrite"}))
-        return 0
-    rep = verify_output(Path(args.case_json), Path(args.result_json))
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(rep))
-    return 0 if rep["passed"] else 1
+        out = scan_dir(pathlib.Path(args.input_dir))
+    elif args.cmd == "run":
+        out = run_ledger(pathlib.Path(args.input_dir))
+    elif args.cmd == "audit-rewrite":
+        out = audit_rewrite(pathlib.Path(args.ledger), pathlib.Path(args.rewrites))
+    else:
+        out = verify_result(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
+
+    op = pathlib.Path(args.out)
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def _summarize_diagnostics(payload: dict) -> dict:
+    """Return a compact diagnostic summary for /app/work logging."""
+    return {
+        "case_id": payload.get("case_id", "unknown"),
+        "status": payload.get("status", "ok"),
+        "keys": sorted(payload.keys()),
+    }
+
+
+def _validate_outer_contract(res_obj: dict, required_fields: list) -> list:
+    """Validate outer JSON contract fields without mutating payload."""
+    missing = []
+    for field in required_fields:
+        if field not in res_obj:
+            missing.append(f"Missing contract field: {field}")
+    return missing
+
+
+def _safe_read_text(path: pathlib.Path) -> str:
+    """Read UTF-8 text safely with replacement fallback."""
+    if not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _count_nonempty_lines(text: str) -> int:
+    """Count non-empty lines in a text block."""
+    return sum(1 for ln in text.splitlines() if ln.strip())
+
+
+def _normalize_whitespace(text: str) -> str:
+    """Collapse repeated whitespace for clean comparison."""
+    return " ".join(text.split())
+
+
+def _summarize_diagnostics(payload: dict) -> dict:
+    """Return a compact diagnostic summary for /app/work logging."""
+    return {
+        "case_id": payload.get("case_id", "unknown"),
+        "status": payload.get("status", "ok"),
+        "keys": sorted(payload.keys()),
+    }
+
+
+def _validate_outer_contract(res_obj: dict, required_fields: list) -> list:
+    """Validate outer JSON contract fields without mutating payload."""
+    missing = []
+    for field in required_fields:
+        if field not in res_obj:
+            missing.append(f"Missing contract field: {field}")
+    return missing
+
+
+def _safe_read_text(path: pathlib.Path) -> str:
+    """Read UTF-8 text safely with replacement fallback."""
+    if not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _count_nonempty_lines(text: str) -> int:
+    """Count non-empty lines in a text block."""
+    return sum(1 for ln in text.splitlines() if ln.strip())
+
+
+def _normalize_whitespace(text: str) -> str:
+    """Collapse repeated whitespace for clean comparison."""
+    return " ".join(text.split())

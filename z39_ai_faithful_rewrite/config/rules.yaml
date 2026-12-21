@@ -1,19 +1,6 @@
+version: "1.0"
+skill: zzu-ai-faithful-rewrite
 challenge_id: ai-e194e609
-package: z39_ai_faithful_rewrite
-output_mode: work_draft
-domain_kind: faithful_rw
-domain_rules:
-- Enforce 100% invariance of numbers, units, p-values, sample sizes, citations, and
-  epistemic stance
-- Improve flow without adding new causal claims
-- Preserve locked spans
-anti_over_edit_guardrails:
-- Never fabricate numbers, citations, or missing evidence
-- Preserve exact case_id and required output_contract fields
-edge_cases:
-- Dense technical clauses with nested conditions
-- Mixed EN/ZH terminology
-output_contract_checks:
-- result.json exists
-- case_id matches
-- all required_fields present
+target_pattern: "E0[1-9]"
+forbid_status_inflation: true
+forbid_unnumbered_edits: true

@@ -1,5 +1,9 @@
 {
-  "case_id": "z39_ai_faithful_rewrite-sample",
-  "status": "completed",
-  "challenge_id": "ai-e194e609"
+  "case_id": "sample-39",
+  "status": "ok",
+  "result": {
+    "rewrites": []
+  },
+  "evidence": [],
+  "uncertainties": []
 }
