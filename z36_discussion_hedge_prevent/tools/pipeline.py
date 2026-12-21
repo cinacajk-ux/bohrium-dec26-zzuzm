@@ -81,6 +81,8 @@ def verify_result(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
     return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
 
 
+FORBIDDEN_HEDGES = ("可能受未知混杂因素影响", "存在诸多局限", "may be confounded by unknown factors")
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="z36 discussion hedge prevent pipeline")
     sub = ap.add_subparsers(dest="cmd", required=True)

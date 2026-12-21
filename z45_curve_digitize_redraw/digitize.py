@@ -258,9 +258,13 @@ class AchromaticAxisCalibrator:
                 if band.shape[0] > 0:
                     centers = [sl + c for c in self._cluster_1d(band.mean(axis=0) > 0.35)]
                     if len(centers) == len(x_ticks):
-                        slope, intercept = np.polyfit(centers, sorted(x_ticks), 1)
-                        x_cal = (float(sl), float(slope * sl + intercept), float(sr), float(slope * sr + intercept))
-                        break
+                        diffs = np.diff(centers)
+                        span_ok = (centers[-1] - centers[0]) >= 0.60 * max(1, sr - sl)
+                        cv_ok = (np.std(diffs) / max(1e-6, np.mean(diffs))) < 0.08 if len(diffs) > 0 else True
+                        if span_ok and cv_ok:
+                            slope, intercept = np.polyfit(centers, sorted(x_ticks), 1)
+                            x_cal = (float(sl), float(slope * sl + intercept), float(sr), float(slope * sr + intercept))
+                            break
 
         y_cal = None
         if len(y_ticks) >= 2:
