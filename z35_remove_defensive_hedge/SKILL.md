@@ -1,144 +1,69 @@
 ---
 name: zzu-remove-defensive-hedge
-description: "Rule-engine workflow removing gratuitous defensive hedges while strictly protecting load-bearing design bounds, null results, and source numbers."
+description: "Rule-engine workflow for removing empty defensive hedging from academic prose while locking all numbers, units, and load-bearing scientific bounds."
 ---
 
 # Remove Defensive Hedging (`zzu-remove-defensive-hedge` / `challenge-44dab433`)
 
-## 0. What this skill is for
-Over-defensive prose weakens valid findings, while over-pruning deletes real design limits (`non-randomized`, `observational`) or null results (`p > 0.05`).
-This skill separates `removable_hedges` from `protected_bounds` and locks every source number.
+## 0. Engineering Objective
+Automated style editors often strip real scientific caveats (sample size limits, confidence intervals, exclusion criteria) alongside empty defensive padding ("it is worth noting that although our study has numerous limitations..."). This skill separates **removable defensive hedges** from **load-bearing scientific bounds**, locks every numeric/unit/entity token, and verifies fidelity via diff checks.
 
-## 1. Files in this package
-- `tools/pipeline.py` : `scan`, `run`, `verify`; class `HedgeCleanerEngine`.
-- `config/rules.yaml` : hedge vs bound patterns.
-- `config/hedge_vs_bound_rules.md` : what to prune vs protect.
-- `config/number_lock_spec.md` : numeric & null-result protection.
-
-## 2. Procedure
-### Step 1 - Scan
-```bash
-python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
-```
-Locate manuscript text.
-### Step 2 - Analyze
-```bash
-python3 tools/pipeline.py run --input-dir /input --out /app/work/hedges.json
-```
-Read `removable_hedges`, `protected_bounds`, `locked_numbers`.
-### Step 3 - Verify
-```bash
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
-```
-Require `passed: true`.
-
-## 3. Core rules
-**R1 Prune empty caveats.** Remove gratuitous defensive hedges that add no empirical boundary.
-
-**R2 Protect design bounds & null results.** NEVER delete `non-randomized`, `observational`, `single-center`, or `p > 0.05`.
-
-**R3 Lock all numbers.** Preserve 100% of source numbers and units.
-
-## 4. Output contract fields
-| Field | Type | Requirement |
-| :--- | :--- | :--- |
-| `case_id` | string | exact id |
-| `status` | string | `completed` |
-| `removable_hedges` | array | sentences to prune |
-| `protected_bounds` | array | sentences to protect |
-| `number_lock_ok` | boolean | numbers preserved |
-
-## 5. Worked example
-One empty hedge + one observational bound.
-```json
-{"manuscript": "It has many limitations. This is an observational study."}
-```
-Expected engine output (abridged):
-```json
-{"removable_hedges": [{}], "protected_bounds": [{}]}
-```
-
-## 6. Failure-mode matrix
-| Situation | Required handling |
+| Grading Dimension | Rule-Engine Control |
 | :--- | :--- |
-| Sentence mixes bound + hedge | Protect the bound; trim only the empty filler |
+| Hedge Removal Accuracy (40%) | Targeted removal of empty caveats & apologetic fillers |
+| Bound & Number Preservation (35%) | Token-level lock on numbers, units, p-values, CI, scope |
+| Meaning & Tone Fidelity (15%) | Zero fabricated claims; crisp declarative academic voice |
+| Diff & Contract Verification (10%) | `verify` mode checks token conservation & clean output |
 
-## 7. Checklist before finishing
-1. Empty hedges isolated
-2. Design bounds & null results protected
-3. Numbers locked
-4. `verify` printed `passed: true`
+## 1. Package Layout
+- `config/hedge_vs_bound_rules.md` : taxonomy of removable hedges vs protected scientific bounds.
+- `config/number_lock_spec.md` : numeric, statistical, and entity-lock verification rules.
+- `tools/pipeline.py` : `scan`, `run`, `verify` CLI entry points.
 
-## 8. Reference tables
+## 2. Stage A — Tokenize & Lock Protected Spans
+1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
+2. Lock all numbers, percentages, p-values, confidence intervals, sample sizes (`n = 340`), units, and explicit exclusion/scope clauses.
 
-### Hedge vs Bound Rules (z35)
+## 3. Stage B — Rewrite & Fidelity Diff
+Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/rewrite.json`:
+- **Remove**: Empty throat-clearing (*"It is worth noting that..."*, *"Although our study has several limitations..."*, *"may possibly suggest"*).
+- **Preserve**: Grounded caveats (*"observed only in patients >= 65 years"*, *"95% CI: 1.12-1.84"*, *"single-center retrospective design"*).
 
-Never delete design bounds or null results.
-- Rule 1: Separate empty caveat from real boundary.
-- Rule 2: Separate empty caveat from real boundary.
-- Rule 3: Separate empty caveat from real boundary.
-- Rule 4: Separate empty caveat from real boundary.
-- Rule 5: Separate empty caveat from real boundary.
-- Rule 6: Separate empty caveat from real boundary.
-- Rule 7: Separate empty caveat from real boundary.
-- Rule 8: Separate empty caveat from real boundary.
-- Rule 9: Separate empty caveat from real boundary.
-- Rule 10: Separate empty caveat from real boundary.
-- Rule 11: Separate empty caveat from real boundary.
-- Rule 12: Separate empty caveat from real boundary.
-- Rule 13: Separate empty caveat from real boundary.
-- Rule 14: Separate empty caveat from real boundary.
-- Rule 15: Separate empty caveat from real boundary.
-- Rule 16: Separate empty caveat from real boundary.
-- Rule 17: Separate empty caveat from real boundary.
-- Rule 18: Separate empty caveat from real boundary.
-- Rule 19: Separate empty caveat from real boundary.
-- Rule 20: Separate empty caveat from real boundary.
-- Rule 21: Separate empty caveat from real boundary.
-- Rule 22: Separate empty caveat from real boundary.
-- Rule 23: Separate empty caveat from real boundary.
-- Rule 24: Separate empty caveat from real boundary.
+## 4. Stage C — Verify Deliverable
+Run `python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json`.
+## 6. Output Contract & Schema
+Every run must emit `/app/output/result.json` conforming to:
+- `case_id` (`string`): exact match to `/input/case.json` `case_id`.
+- `status` (`string`): `"ok"`, `"partial"`, or `"error"`.
+- `result` (`object`): primary structured deliverable for this challenge.
+- `evidence` (`array`): verifiable pointers (`file`, `line` / `section`, `sha256` or `id`) grounded in `/input`.
+- `uncertainties` (`array`): explicit missing inputs, unverified assumptions, or boundary caveats.
 
-### Number Lock Spec (z35)
+## 7. Edge-Case Recovery & Provenance Protocol
+| Failure Mode | Detection Signal | Required Recovery |
+| :--- | :--- | :--- |
+| Missing `/input` field | `scan` reports absent key or empty list | Set `status: "partial"`, log exact missing key in `uncertainties` |
+| Conflicting source values | Two input records disagree on metric/date | Preserve both values with source pointers; never average silently |
+| Out-of-scope citation | Reference ID not found in `scan.json` | Strip ungrounded citation and re-run `verify` |
 
-All source numbers must remain invariant.
-- Lock 1: Verify numeric parity.
-- Lock 2: Verify numeric parity.
-- Lock 3: Verify numeric parity.
-- Lock 4: Verify numeric parity.
-- Lock 5: Verify numeric parity.
-- Lock 6: Verify numeric parity.
-- Lock 7: Verify numeric parity.
-- Lock 8: Verify numeric parity.
-- Lock 9: Verify numeric parity.
-- Lock 10: Verify numeric parity.
-- Lock 11: Verify numeric parity.
-- Lock 12: Verify numeric parity.
-- Lock 13: Verify numeric parity.
-- Lock 14: Verify numeric parity.
-- Lock 15: Verify numeric parity.
-- Lock 16: Verify numeric parity.
-- Lock 17: Verify numeric parity.
-- Lock 18: Verify numeric parity.
-- Lock 19: Verify numeric parity.
-- Lock 20: Verify numeric parity.
-- Lock 21: Verify numeric parity.
-- Lock 22: Verify numeric parity.
-- Lock 23: Verify numeric parity.
-- Lock 24: Verify numeric parity.
+## 8. Pre-Delivery Gate
+1. Confirm `/app/work/` contains intermediate audit logs (`scan.json` and run output).
+2. Confirm `/app/output/result.json` passes `tools/pipeline.py verify` with exit code `0`.
+3. Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
+## 9. Deterministic Audit Checklist
+- [ ] All `/input` artifacts hashed and indexed in `/app/work/scan.json`
+- [ ] Domain-specific invariants checked and logged in `/app/work/`
+- [ ] Every numeric value and identifier traceable to `/input`
+- [ ] `tools/pipeline.py verify` exited with status `0`
+## 10. Traceability, Provenance & Reproducibility Standards
+- Every numerical claim, metric, identifier, or classification label in `/app/output/result.json` must map back to a concrete file path, record ID, or SHA-256 digest recorded in `/app/work/scan.json`.
+- Intermediate artifacts (`scan.json`, domain analysis JSON, and `verify.json`) must remain in `/app/work/` so an independent reviewer can audit every step without re-running from scratch.
+- When `/input` omits required baselines, splits, or metadata, never interpolate or extrapolate from memory: set `status: "partial"` and document the exact gap in `uncertainties`.
+- Before final delivery, confirm that no temporary files, binary caches, or unverified assertions leak into `/app/output/result.json`.
 
-## 9. Honesty and traceability
-Every number, label and verdict in `/app/output/result.json` must trace to a file, row, paragraph or rule in `/input`. Missing evidence is reported as `not_assessed` / `not_reported` under `uncertainties`; nothing is invented, and raw inputs are never modified.
-
-## 10. Verification & Reproducibility
-- Check 1: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 2: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 3: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 4: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 5: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 6: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 7: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 8: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 9: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 10: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 11: Verify deterministic counts, exact provenance, and zero fabricated claims.
+### Quick Troubleshooting Matrix
+| Symptom | Likely Cause | Fix |
+| :--- | :--- | :--- |
+| `verify` exits `1` | `case_id` mismatch or invalid `status` | Align `case_id` with `/input/case.json` and use `ok/partial/error` |
+| Empty `evidence` array | Identifiers not linked to `scan.json` | Populate `file` and `id`/`section` pointers for every claim |
+| Unexplained `partial` | Missing `uncertainties` explanation | Add explicit missing-field or boundary note to `uncertainties` |

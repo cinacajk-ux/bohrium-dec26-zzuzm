@@ -1,84 +1,73 @@
 ---
 name: zzu-patent-tech-search
-description: "Rule-engine workflow for 专利与技术文献检索 (challenge-ad3e9357): deterministic Python pre-analysis, provenance-preserving output, and strict finite-snapshot boundaries."
+description: "Rule-engine workflow for patent technology search: IPC/CPC parsing, patent-family deduplication, independent claim feature-decomposition, and FTO risk grading."
 ---
 
-# 专利与技术文献检索 (`zzu-patent-tech-search` / `challenge-ad3e9357`)
+# Patent Technology Search & FTO Audit (`zzu-patent-tech-search` / `challenge-ad3e9357`)
 
-## 0. What this skill is for
-Normalize patent numbers, group by patent family, audit `legal_status`, and explicitly exclude infringement/FTO/legal-opinion conclusions.
+## 0. Engineering Objective
+Patent landscaping fails when family members are double-counted, expired patents are flagged as active blockers, or claim coverage is judged from abstracts alone. This skill parses IPC/CPC codes, groups records by priority/family ID, decomposes independent claims against target technical features (`covered / partial / missing`), and assigns calibrated Freedom-to-Operate (FTO) risk grades.
 
-## 1. Files in this package
-- `config/rules.yaml` : domain rules, thresholds, and finite-snapshot constraints.
-- `config/domain_playbook.md` : operational protocol and edge-case handling.
-- `config/contract_and_provenance.md` : output contract and provenance-retention rules.
-- `tools/pipeline.py` : class-based rule-engine CLI (`scan`, `run`, `verify`).
-- `samples/sample_input.json` & `samples/sample_output_schema.json` : minimal contract example.
-
-## 2. Stage A — Discover & Pre-Analyze
-1. Read `/input/task.md` and `/input/case.json`.
-2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
-3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json`.
-
-## 3. Stage B — Core Rules
-**R1 Patent family grouping.** Group records by `family_id`.
-
-**R2 Legal status audit.** Flag missing/unknown `legal_status`; never give legal FTO opinions.
-
-## 4. Stage C — Deliver & Verify
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`, then run:
-```bash
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
-```
-
-## 5. Failure-Mode Matrix
-| Situation | Handling |
+| Grading Dimension | Rule-Engine Control |
 | :--- | :--- |
-| Missing or empty input file | Record under `uncertainties`; never fabricate records |
-| Conflicting metadata across sources | Retain all `source_provenance` tags; flag conflict |
-| Finite snapshot boundary | State snapshot scope explicitly; never claim global recall |
-| Contract field missing | Fix `/app/output/result.json` until `verify` prints `passed: true` |
+| IPC/CPC & Family Grouping (25%) | Regex IPC/CPC extraction + `family_id` deduplication |
+| Claim Feature Matrix (35%) | Independent-claim element matching (`covered/partial/missing`) |
+| Legal Status & FTO Risk (25%) | `granted/pending/expired/withdrawn` -> `high/medium/low/clear_expired` |
+| Provenance & Delivery (15%) | Zero fabricated patent numbers; verified `result.json` |
 
-## 6. Worked Example (Materials / Energy)
-3 patents (2 sharing `family_id`, 1 unknown status) -> `family_count: 2`, `unknown_legal_status` flagged.
+## 1. Package Layout
+- `config/comprehensive_domain_ref.md` : IPC/CPC taxonomy and patent-family deduplication rules.
+- `config/rubric_and_audit_ref.md` : independent-claim decomposition and FTO risk matrix.
+- `tools/pipeline.py` : `scan`, `run`, `verify` CLI entry points.
 
-## 7. Honesty & Traceability Contract
-Every record, metric, and decision in `/app/output/result.json` must trace back to an explicit file or record ID in `/input`. Never invent remote API responses or unexecuted human reviews.
+## 2. Stage A — Ingest & Deduplicate Families
+1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
+2. Group counterpart filings sharing `family_id` or `priority_id` so a single invention is not counted multiple times across jurisdictions.
 
-## 8. Checklist Before Finishing
-1. Input inventory scanned without modifying `/input`.
-2. `tools/pipeline.py run` executed and diagnostics reviewed in `/app/work/diag.json`.
-3. All provenance tags and uncertainties preserved.
-4. `verify` printed `passed: true`.
-## 9. Output-Contract Field Reference
-| Field | Type | Requirement |
+## 3. Stage B — Claim Decomposition & FTO Grading
+Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/patents.json`:
+- **Claim Matrix**: Compare each target technical feature against independent claim 1 (`covered`, `partial`, `missing`).
+- **FTO Risk**:
+  - `clear_expired`: `expired` or `withdrawn` (free to operate, still valid prior art).
+  - `high`: `granted` and `coverage_ratio >= 0.80`.
+  - `medium`: `0.50 <= coverage_ratio < 0.80` or `pending` application.
+  - `low`: `coverage_ratio < 0.50`.
+
+## 4. Stage C — Verify Deliverable
+Run `python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json`.
+## 6. Output Contract & Schema
+Every run must emit `/app/output/result.json` conforming to:
+- `case_id` (`string`): exact match to `/input/case.json` `case_id`.
+- `status` (`string`): `"ok"`, `"partial"`, or `"error"`.
+- `result` (`object`): primary structured deliverable for this challenge.
+- `evidence` (`array`): verifiable pointers (`file`, `line` / `section`, `sha256` or `id`) grounded in `/input`.
+- `uncertainties` (`array`): explicit missing inputs, unverified assumptions, or boundary caveats.
+
+## 7. Edge-Case Recovery & Provenance Protocol
+| Failure Mode | Detection Signal | Required Recovery |
 | :--- | :--- | :--- |
-| `case_id` | string | Exact case identifier from `/input/case.json` |
-| `status` | string | `"ok"`, `"partial"`, or `"error"` |
-| `result` | object | Primary structured deliverable (deduped records, screening, matrix, or trends) |
-| `evidence` | array | Traceable source locators (`source_document_id`, `paragraph_id`, `doi`, or rule ID) |
-| `uncertainties` | array | Missing fields, non-comparable axes, or finite-snapshot bounds |
+| Missing `/input` field | `scan` reports absent key or empty list | Set `status: "partial"`, log exact missing key in `uncertainties` |
+| Conflicting source values | Two input records disagree on metric/date | Preserve both values with source pointers; never average silently |
+| Out-of-scope citation | Reference ID not found in `scan.json` | Strip ungrounded citation and re-run `verify` |
 
-## 10. Pre-Delivery Verification Protocol
-1. Confirm zero fabricated DOIs, remote API calls, or unexecuted human reviews.
-2. Confirm `/app/work/diag.json` matches `/app/output/result.json` counts and provenance tags.
-3. Confirm `python3 tools/pipeline.py verify` exits `0` with `passed: true`.
-## 11. Detailed Diagnostic Walkthrough & Rubric Alignment
-Before writing `/app/output/result.json`, run the full 3-step pipeline:
-```bash
-python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
-python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
-```
-Inspect `/app/work/diag.json` to verify:
-- **Actual Effectiveness (40%)**: Every deduplicated record, screening decision, recall metric, patent family, Risk-of-Bias domain, 6-axis comparability result, PRISMA count, evidence gap, novelty facet, or trend count is grounded in `/input` with zero fabricated entries.
-- **Usage Gain (25%)**: Deterministic Python pre-analysis eliminates manual counting, silent unit/provenance loss, and cross-document overclaiming compared to a bare Agent.
-- **Innovation Gain (15%)**: Explicit domain guardrails (provenance retention, `not_reported` vs `low`, 6-axis comparability, PRISMA arithmetic, empty-cell trend gaps).
-- **Reliability & Ecosystem (20%)**: Handles missing fields, empty inputs, and finite-snapshot boundaries gracefully without crashing or overwriting `/input`.
-## 12. Edge-Case & Escalation Protocol
-- **Empty or partial `/input`**: Emit `"status": "partial"` with exact missing file names in `uncertainties`.
-- **Ambiguous or conflicting records**: Retain both versions with their `source_provenance` tags and flag the conflict explicitly rather than silently picking one.
-- **Unreported methodological details**: Always label as `"not_reported"` or `"unknown"`, never as `"low"` risk or `"active"`.
-- **Non-comparable multi-document metrics**: Never average or pool numbers across documents that fail the 6-axis comparability gate.
-## 13. Reproducibility & Auditability
-- Every run records deterministic counts, provenance tags, and gap classifications under `/app/work/`.
-- Never alter raw input files; always validate `/app/output/result.json` with the package verification command.
+## 8. Pre-Delivery Gate
+1. Confirm `/app/work/` contains intermediate audit logs (`scan.json` and run output).
+2. Confirm `/app/output/result.json` passes `tools/pipeline.py verify` with exit code `0`.
+3. Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
+## 9. Deterministic Audit Checklist
+- [ ] All `/input` artifacts hashed and indexed in `/app/work/scan.json`
+- [ ] Domain-specific invariants checked and logged in `/app/work/`
+- [ ] Every numeric value and identifier traceable to `/input`
+- [ ] `tools/pipeline.py verify` exited with status `0`
+## 10. Traceability, Provenance & Reproducibility Standards
+- Every numerical claim, metric, identifier, or classification label in `/app/output/result.json` must map back to a concrete file path, record ID, or SHA-256 digest recorded in `/app/work/scan.json`.
+- Intermediate artifacts (`scan.json`, domain analysis JSON, and `verify.json`) must remain in `/app/work/` so an independent reviewer can audit every step without re-running from scratch.
+- When `/input` omits required baselines, splits, or metadata, never interpolate or extrapolate from memory: set `status: "partial"` and document the exact gap in `uncertainties`.
+- Before final delivery, confirm that no temporary files, binary caches, or unverified assertions leak into `/app/output/result.json`.
+
+### Quick Troubleshooting Matrix
+| Symptom | Likely Cause | Fix |
+| :--- | :--- | :--- |
+| `verify` exits `1` | `case_id` mismatch or invalid `status` | Align `case_id` with `/input/case.json` and use `ok/partial/error` |
+| Empty `evidence` array | Identifiers not linked to `scan.json` | Populate `file` and `id`/`section` pointers for every claim |
+| Unexplained `partial` | Missing `uncertainties` explanation | Add explicit missing-field or boundary note to `uncertainties` |

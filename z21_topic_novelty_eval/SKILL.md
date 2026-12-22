@@ -1,143 +1,76 @@
 ---
 name: zzu-topic-novelty-eval
-description: "Rule-engine workflow decomposing proposal novelty across 4 dimensions and ranking closest local prior works with explicit shared vs distinct terms."
+description: "Rule-engine workflow for 5-axis research topic novelty evaluation, prior-art overlap matrix, and strict local-corpus provenance."
 ---
 
 # Topic Novelty Evaluation (`zzu-topic-novelty-eval` / `challenge-041f89c5`)
 
-## 0. What this skill is for
-Novelty reviews fail when they give vague praise or claim global novelty without checking local prior works.
-This skill decomposes novelty into 4 dimensions and ranks closest prior works with `shared_terms` vs `distinct_proposed_terms`.
+## 0. Engineering Objective
+Novelty assessment fails when reviewers confuse surface-level keyword differences with genuine scientific contribution, or cite external papers not present in the evaluation corpus. This skill decomposes a proposed topic along 5 orthogonal axes, maps overlap against every prior-art record in `/input`, and produces an evidence-locked novelty verdict.
 
-## 1. Files in this package
-- `tools/pipeline.py` : `scan`, `run`, `verify`; class `NoveltyDecomposer`.
-- `config/rules.yaml` : 4 novelty dimensions.
-- `config/novelty_dimensions.md` : 4-dimension rubric.
-- `config/prior_overlap_rules.md` : overlap & finite-corpus rules.
-
-## 2. Procedure
-### Step 1 - Scan
-```bash
-python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
-```
-Locate `proposal` and `prior_works`.
-### Step 2 - Evaluate
-```bash
-python3 tools/pipeline.py run --input-dir /input --out /app/work/novelty.json
-```
-Read `novelty_dimensions` and `closest_prior_works`.
-### Step 3 - Verify
-```bash
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
-```
-Require `passed: true`.
-
-## 3. Core rules
-**R1 Decompose 4 dimensions.** Evaluate `problem_novelty`, `methodological_novelty`, `dataset_setting_novelty`, `evaluation_novelty`.
-
-**R2 Show shared vs distinct terms.** Rank closest prior works by Jaccard overlap with explicit term lists.
-
-**R3 Finite-corpus honesty.** Never claim global novelty beyond the provided local corpus.
-
-## 4. Output contract fields
-| Field | Type | Requirement |
-| :--- | :--- | :--- |
-| `case_id` | string | exact id |
-| `status` | string | `completed` |
-| `novelty_dimensions` | object | 4-dimension presence |
-| `closest_prior_works` | array | prior_id, overlap_jaccard, shared_terms, distinct_proposed_terms |
-
-## 5. Worked example
-Proposal vs 1 prior work.
-```json
-{"proposal": {"method": "graph attention"}, "prior_works": [{"id": "P1", "method": "graph conv"}]}
-```
-Expected engine output (abridged):
-```json
-{"closest_prior_works": [{"prior_id": "P1"}]}
-```
-
-## 6. Failure-mode matrix
-| Situation | Required handling |
+| Grading Dimension | Rule-Engine Control |
 | :--- | :--- |
-| No prior works | Return empty `closest_prior_works` and note corpus gap |
+| 5-Axis Novelty Decomposition (35%) | Problem, mechanism, regime/data, theory, empirical gain |
+| Prior-Art Overlap Matrix (30%) | Explicit `direct / incremental / orthogonal / contradicting` tags |
+| Corpus-Boundary Provenance (20%) | Zero citations outside `/input` manifest |
+| Structured Delivery (15%) | `result.json` with `evidence` anchors & `uncertainties` |
 
-## 7. Checklist before finishing
-1. 4 dimensions decomposed
-2. Closest prior works ranked
-3. No global novelty overclaim
-4. `verify` printed `passed: true`
+## 1. Package Layout
+- `config/novelty_dimensions.md` : 5-axis scoring rubric and novelty-tier definitions.
+- `config/prior_overlap_rules.md` : overlap classification rules and local-corpus boundary policy.
+- `tools/pipeline.py` : `scan`, `run`, `verify` CLI entry points.
 
-## 8. Reference tables
+## 2. Stage A — Index Local Corpus & Proposal
+1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
+2. Extract the candidate proposal (objective, method, dataset, claims) and build a closed manifest of all prior-art documents in `/input`.
 
-### Novelty Dimensions (z21)
+## 3. Stage B — Five-Axis Overlap & Novelty Audit
+Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/novelty.json`:
+1. **Problem Formulation**: Is the task or constraint genuinely new, or a minor re-labeling of an existing benchmark?
+2. **Mechanism / Method**: Does the proposed architecture/algorithm introduce a non-trivial structural change?
+3. **Data / Regime**: Does it operate on a previously unaddressed scale, modality, or physical regime?
+4. **Theoretical Guarantee**: Are new bounds, convergence rates, or identifiability results proved?
+5. **Empirical Gain**: Are improvements demonstrated with proper baselines and ablation controls?
 
-4 dimensions: problem, methodological, dataset/setting, evaluation.
-- DimCheck 1: Verify explicit evidence.
-- DimCheck 2: Verify explicit evidence.
-- DimCheck 3: Verify explicit evidence.
-- DimCheck 4: Verify explicit evidence.
-- DimCheck 5: Verify explicit evidence.
-- DimCheck 6: Verify explicit evidence.
-- DimCheck 7: Verify explicit evidence.
-- DimCheck 8: Verify explicit evidence.
-- DimCheck 9: Verify explicit evidence.
-- DimCheck 10: Verify explicit evidence.
-- DimCheck 11: Verify explicit evidence.
-- DimCheck 12: Verify explicit evidence.
-- DimCheck 13: Verify explicit evidence.
-- DimCheck 14: Verify explicit evidence.
-- DimCheck 15: Verify explicit evidence.
-- DimCheck 16: Verify explicit evidence.
-- DimCheck 17: Verify explicit evidence.
-- DimCheck 18: Verify explicit evidence.
-- DimCheck 19: Verify explicit evidence.
-- DimCheck 20: Verify explicit evidence.
-- DimCheck 21: Verify explicit evidence.
-- DimCheck 22: Verify explicit evidence.
-- DimCheck 23: Verify explicit evidence.
-- DimCheck 24: Verify explicit evidence.
+## 4. Strict Local-Corpus Rule
+- **NEVER** invent DOIs, author names, or baselines not present in `/input`.
+- If the corpus lacks a key baseline needed to judge uniqueness, record it in `uncertainties` and cap confidence accordingly.
 
-### Prior Overlap Rules (z21)
+## 5. Stage C — Verify Deliverable
+Run `python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json`.
+## 6. Output Contract & Schema
+Every run must emit `/app/output/result.json` conforming to:
+- `case_id` (`string`): exact match to `/input/case.json` `case_id`.
+- `status` (`string`): `"ok"`, `"partial"`, or `"error"`.
+- `result` (`object`): primary structured deliverable for this challenge.
+- `evidence` (`array`): verifiable pointers (`file`, `line` / `section`, `sha256` or `id`) grounded in `/input`.
+- `uncertainties` (`array`): explicit missing inputs, unverified assumptions, or boundary caveats.
 
-Rank by Jaccard overlap and list shared vs distinct terms.
-- Overlap 1: Grounded in local corpus.
-- Overlap 2: Grounded in local corpus.
-- Overlap 3: Grounded in local corpus.
-- Overlap 4: Grounded in local corpus.
-- Overlap 5: Grounded in local corpus.
-- Overlap 6: Grounded in local corpus.
-- Overlap 7: Grounded in local corpus.
-- Overlap 8: Grounded in local corpus.
-- Overlap 9: Grounded in local corpus.
-- Overlap 10: Grounded in local corpus.
-- Overlap 11: Grounded in local corpus.
-- Overlap 12: Grounded in local corpus.
-- Overlap 13: Grounded in local corpus.
-- Overlap 14: Grounded in local corpus.
-- Overlap 15: Grounded in local corpus.
-- Overlap 16: Grounded in local corpus.
-- Overlap 17: Grounded in local corpus.
-- Overlap 18: Grounded in local corpus.
-- Overlap 19: Grounded in local corpus.
-- Overlap 20: Grounded in local corpus.
-- Overlap 21: Grounded in local corpus.
-- Overlap 22: Grounded in local corpus.
-- Overlap 23: Grounded in local corpus.
-- Overlap 24: Grounded in local corpus.
+## 7. Edge-Case Recovery & Provenance Protocol
+| Failure Mode | Detection Signal | Required Recovery |
+| :--- | :--- | :--- |
+| Missing `/input` field | `scan` reports absent key or empty list | Set `status: "partial"`, log exact missing key in `uncertainties` |
+| Conflicting source values | Two input records disagree on metric/date | Preserve both values with source pointers; never average silently |
+| Out-of-scope citation | Reference ID not found in `scan.json` | Strip ungrounded citation and re-run `verify` |
 
-## 9. Honesty and traceability
-Every number, label and verdict in `/app/output/result.json` must trace to a file, row, paragraph or rule in `/input`. Missing evidence is reported as `not_assessed` / `not_reported` under `uncertainties`; nothing is invented, and raw inputs are never modified.
+## 8. Pre-Delivery Gate
+1. Confirm `/app/work/` contains intermediate audit logs (`scan.json` and run output).
+2. Confirm `/app/output/result.json` passes `tools/pipeline.py verify` with exit code `0`.
+3. Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
+## 9. Deterministic Audit Checklist
+- [ ] All `/input` artifacts hashed and indexed in `/app/work/scan.json`
+- [ ] Domain-specific invariants checked and logged in `/app/work/`
+- [ ] Every numeric value and identifier traceable to `/input`
+- [ ] `tools/pipeline.py verify` exited with status `0`
+## 10. Traceability, Provenance & Reproducibility Standards
+- Every numerical claim, metric, identifier, or classification label in `/app/output/result.json` must map back to a concrete file path, record ID, or SHA-256 digest recorded in `/app/work/scan.json`.
+- Intermediate artifacts (`scan.json`, domain analysis JSON, and `verify.json`) must remain in `/app/work/` so an independent reviewer can audit every step without re-running from scratch.
+- When `/input` omits required baselines, splits, or metadata, never interpolate or extrapolate from memory: set `status: "partial"` and document the exact gap in `uncertainties`.
+- Before final delivery, confirm that no temporary files, binary caches, or unverified assertions leak into `/app/output/result.json`.
 
-## 10. Verification & Reproducibility
-- Check 1: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 2: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 3: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 4: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 5: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 6: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 7: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 8: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 9: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 10: Verify deterministic counts, exact provenance, and zero fabricated claims.
-- Check 11: Verify deterministic counts, exact provenance, and zero fabricated claims.
+### Quick Troubleshooting Matrix
+| Symptom | Likely Cause | Fix |
+| :--- | :--- | :--- |
+| `verify` exits `1` | `case_id` mismatch or invalid `status` | Align `case_id` with `/input/case.json` and use `ok/partial/error` |
+| Empty `evidence` array | Identifiers not linked to `scan.json` | Populate `file` and `id`/`section` pointers for every claim |
+| Unexplained `partial` | Missing `uncertainties` explanation | Add explicit missing-field or boundary note to `uncertainties` |

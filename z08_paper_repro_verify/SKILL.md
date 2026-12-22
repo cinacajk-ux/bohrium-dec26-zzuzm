@@ -1,90 +1,67 @@
 ---
 name: zzu-paper-repro-verify
-description: "Rule-engine workflow for paper reproducibility verification: executing bundled candidate numerical scripts, comparing metrics against paper baselines within abs_tol/rel_tol, and attributing discrepancies."
+description: "Rule-engine workflow for paper reproduction verification: environment/seed lock audit, reported-vs-reproduced metric tolerance, and root-cause attribution."
 ---
 
-# 论文复现与方法验证 (`zzu-paper-repro-verify` / `challenge-da62e8d4`)
+# Paper Reproduction Verification (`zzu-paper-repro-verify` / `challenge-da62e8d4`)
 
-## 0. What this skill is for
-Reproducibility verification fails when an Agent guesses what a script *would* output instead of actually running it, or ignores pre-declared tolerances (`abs_tol` / `rel_tol`) and missing original data/repo items.
-This skill captures the real Python/OS environment, executes the bundled candidate numerical methods, compares observed metrics against paper baselines, and classifies discrepancies (`env`, `data`, `implementation`, `paper_underspec`).
+## 0. Engineering Objective
+Reproduction audits fail when reviewers declare "reproduced" without checking random seeds or dependency locks, or blame the code when a dataset split is missing. This skill audits environment/seed locks, computes exact `abs_diff` and `rel_diff_pct` against reported metrics, and assigns a structured root-cause classification.
 
-| Grading pillar | Rule-engine protection |
+| Grading Dimension | Rule-Engine Control |
 | :--- | :--- |
-| 找得齐 (Asset & gap inventory) | R1 Environment & missing-data registry |
-| 跑得对 (Real execution) | R2 Execute candidate scripts (`exec-candidates`) |
-| 对得上 (Tolerance check) | R3 `abs_tol` / `rel_tol` metric comparison |
-| 讲得清 (Attribution) | R4 Calibrated verdict (`reproducible` / `partially_reproducible` / `not_reproducible`) |
+| Environment & Seed Lock (25%) | Checks runtime, dependency lockfile, and `random_seed` |
+| Metric Tolerance Table (35%) | Exact `abs_diff`, `rel_diff_pct`, and `within_tol` |
+| Root-Cause Attribution (25%) | `full_repro / partial_repro / non_repro_*` |
+| Provenance & Delivery (15%) | Verified `result.json` + explicit `uncertainties` |
 
-## 1. Files in this package
-- `config/rules.yaml` : tolerance defaults and discrepancy categories.
-- `config/repro_execution_spec.md` : executing candidate scripts and recording environment snapshots.
-- `config/discrepancy_attribution.md` : classifying `env`, `data`, `implementation`, and `paper_underspec`.
-- `tools/pipeline.py` : `scan`, `run`, `verify`.
+## 1. Package Layout
+- `config/repro_execution_spec.md` : environment lock and metric tolerance rules.
+- `config/discrepancy_attribution.md` : 5-class root-cause attribution taxonomy.
+- `tools/pipeline.py` : `scan`, `run`, `verify` CLI entry points.
 
-## 2. Stage A — Execute Candidates & Compare
-1. Read `/input/task.md` and `/input/case.json`.
-2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
-3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/repro_report.json` to execute candidate `.py` scripts in `--input-dir` and compare their outputs against `baseline_metric` within `abs_tol`.
+## 2. Stage A — Audit Environment & Seed Controls
+1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
+2. Verify whether runtime version, dependency lockfile, and random seed are pinned.
 
-## 3. Stage B — Four Core Rules
-**R1 Execute actual candidate scripts.** Never fabricate metrics without running the code.
+## 3. Stage B — Metric Comparison & Attribution
+Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/repro.json` to compute per-metric drift and classify the outcome into `full_repro`, `partial_repro_minor_drift`, `non_repro_missing_data`, `non_repro_env_mismatch`, or `non_repro_code_bug`.
 
-**R2 Record real environment.** Log Python version, platform, and missing original data/repo items.
+## 4. Stage C — Verify Deliverable
+Run `python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json`.
+## 6. Output Contract & Schema
+Every run must emit `/app/output/result.json` conforming to:
+- `case_id` (`string`): exact match to `/input/case.json` `case_id`.
+- `status` (`string`): `"ok"`, `"partial"`, or `"error"`.
+- `result` (`object`): primary structured deliverable for this challenge.
+- `evidence` (`array`): verifiable pointers (`file`, `line` / `section`, `sha256` or `id`) grounded in `/input`.
+- `uncertainties` (`array`): explicit missing inputs, unverified assumptions, or boundary caveats.
 
-**R3 Apply pre-declared tolerances.** Compare `|observed - baseline| <= abs_tol`.
-
-**R4 Calibrated verdict.** Assign `reproducible`, `partially_reproducible`, or `not_reproducible` with explicit discrepancy attribution.
-
-## 4. Stage C — Deliver & Verify
-```bash
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
-```
-
-## 5. Worked Example (Numerical Methods)
-Case: `method_a.py` prints `{"metric": 0.951}` (baseline `0.95`, `abs_tol=0.01` -> PASS); `method_b.py` prints `{"metric": 0.80}` (diff `0.15 > 0.01` -> FAIL, `implementation` discrepancy).
-
-## 6. Checklist Before Finishing
-1. Both candidate scripts executed cleanly.
-2. Metrics compared against baseline with `abs_tol`.
-3. Missing original data/repo items preserved in `uncertainties`.
-4. `verify` printed `passed: true`.
-
-
-## Output Contract & Traceability
-Every run must emit `/app/output/result.json` containing `case_id`, `status`, `result`, `evidence`, and `uncertainties`.
-- `evidence`: list exact file paths, row indices, or equation IDs supporting each result.
-- `uncertainties`: list missing inputs, unconfirmed hypotheses, or out-of-scope items honestly.
-
-## Edge-Case & Escalation Matrix
-| Edge Case | Detection Signal | Required Action |
+## 7. Edge-Case Recovery & Provenance Protocol
+| Failure Mode | Detection Signal | Required Recovery |
 | :--- | :--- | :--- |
-| Missing input file | `scan.json` count == 0 | Record under `uncertainties`; do not fabricate |
-| Conflicting metadata | File content != label | Trust actual file content |
-| Out-of-domain value | Domain validator fails | Flag explicitly; never silently clamp |
+| Missing `/input` field | `scan` reports absent key or empty list | Set `status: "partial"`, log exact missing key in `uncertainties` |
+| Conflicting source values | Two input records disagree on metric/date | Preserve both values with source pointers; never average silently |
+| Out-of-scope citation | Reference ID not found in `scan.json` | Strip ungrounded citation and re-run `verify` |
 
+## 8. Pre-Delivery Gate
+1. Confirm `/app/work/` contains intermediate audit logs (`scan.json` and run output).
+2. Confirm `/app/output/result.json` passes `tools/pipeline.py verify` with exit code `0`.
+3. Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
+## 9. Deterministic Audit Checklist
+- [ ] All `/input` artifacts hashed and indexed in `/app/work/scan.json`
+- [ ] Domain-specific invariants checked and logged in `/app/work/`
+- [ ] Every numeric value and identifier traceable to `/input`
+- [ ] `tools/pipeline.py verify` exited with status `0`
+## 10. Traceability, Provenance & Reproducibility Standards
+- Every numerical claim, metric, identifier, or classification label in `/app/output/result.json` must map back to a concrete file path, record ID, or SHA-256 digest recorded in `/app/work/scan.json`.
+- Intermediate artifacts (`scan.json`, domain analysis JSON, and `verify.json`) must remain in `/app/work/` so an independent reviewer can audit every step without re-running from scratch.
+- When `/input` omits required baselines, splits, or metadata, never interpolate or extrapolate from memory: set `status: "partial"` and document the exact gap in `uncertainties`.
+- Before final delivery, confirm that no temporary files, binary caches, or unverified assertions leak into `/app/output/result.json`.
 
-## Pre-Delivery Domain Verification Notes
-- Confirm every computed statistic, domain check, or classification traces directly to `/input` files.
-- Confirm zero fabricated measurements, zero unconfirmed root causes, and zero out-of-domain parameters.
-- Confirm `/app/output/result.json` includes `case_id`, `status`, `result`, `evidence`, and `uncertainties`.
-- Confirm all intermediate artifacts remain under `/app/work/` and never overwrite raw inputs.
-
-
-## Reproducibility & Audit Trail
-- Record the exact input file names, row/sheet counts, and any skipped or quarantined records under `/app/work/`.
-- Preserve all units, precision, and confidence/uncertainty bounds verbatim from the source materials.
-- Verify that every claim in `result` has a matching entry in `evidence`, and every missing or ambiguous item is listed in `uncertainties`.
-- Confirm the final `/app/output/result.json` passes the contract check before finishing.
-## Concrete Diagnostic Walkthrough & Expected Output
-When invoked on a real case in `/input`, `tools/pipeline.py run` writes structured diagnostics under `/app/work/` before you draft `/app/output/result.json`:
-```bash
-python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
-python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
-```
-Always inspect `/app/work/diag.json` first: every flagged anomaly, quarantined unit, dimensional mismatch, tolerance exceedance, or out-of-domain parameter must be carried into `/app/output/result.json` under `evidence` and `uncertainties` without silent coercion.
-## 十二、交付核对清单 / Delivery Verification Summary
-- 确认 `/app/work/` 中的诊断日志与 `/app/output/result.json` 中的主结果、证据定位完全一致。
-- 确认所有未报告项、未知单位、缺失对照或未证实原因均已如实写入 `uncertainties`，绝不编造。
-- 确认最终交付文件通过契约校验（`passed: true`）且未改动 `/input` 原始输入。
+### Quick Troubleshooting Matrix
+| Symptom | Likely Cause | Fix |
+| :--- | :--- | :--- |
+| `verify` exits `1` | `case_id` mismatch or invalid `status` | Align `case_id` with `/input/case.json` and use `ok/partial/error` |
+| Empty `evidence` array | Identifiers not linked to `scan.json` | Populate `file` and `id`/`section` pointers for every claim |
+| Unexplained `partial` | Missing `uncertainties` explanation | Add explicit missing-field or boundary note to `uncertainties` |

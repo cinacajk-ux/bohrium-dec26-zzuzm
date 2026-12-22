@@ -1,42 +1,12 @@
-# Burst & CAGR Rubric (z22)
+# CAGR, Burst Z-Score & Lifecycle Taxonomy
 
-- `burst = (late + 0.5) / (early + 0.5)`
-- `emerging`: `burst >= 1.5`
-- `steady`: `0.67 < burst < 1.5`
-- `declining_or_saturated`: `burst <= 0.67`
-- `CAGR = (end / max(1, start)) ** (1 / span) - 1`
-- Check 1: Verify exact corpus year counts.
-- Check 2: Verify exact corpus year counts.
-- Check 3: Verify exact corpus year counts.
-- Check 4: Verify exact corpus year counts.
-- Check 5: Verify exact corpus year counts.
-- Check 6: Verify exact corpus year counts.
-- Check 7: Verify exact corpus year counts.
-- Check 8: Verify exact corpus year counts.
-- Check 9: Verify exact corpus year counts.
-- Check 10: Verify exact corpus year counts.
-- Check 11: Verify exact corpus year counts.
-- Check 12: Verify exact corpus year counts.
-- Check 13: Verify exact corpus year counts.
-- Check 14: Verify exact corpus year counts.
-- Check 15: Verify exact corpus year counts.
-- Check 16: Verify exact corpus year counts.
-- Check 17: Verify exact corpus year counts.
-- Check 18: Verify exact corpus year counts.
-- Check 19: Verify exact corpus year counts.
-- Check 20: Verify exact corpus year counts.
-- Check 21: Verify exact corpus year counts.
-- Check 22: Verify exact corpus year counts.
-- Check 23: Verify exact corpus year counts.
-- Check 24: Verify exact corpus year counts.
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. Formulas
+- **CAGR**: `((C_end / C_start) ** (1 / (Y_end - Y_start))) - 1` for `Y_end > Y_start` and `C_start > 0`.
+- **Burst Z-Score**: `(C_window - mu_prior) / sigma_prior` where `mu_prior` and `sigma_prior` are computed over preceding full years.
+
+## 2. Worked Example (2021-2025)
+| Topic | 2021 | 2022 | 2023 | 2024 | 2025 | CAGR | Label |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Agentic Tool Use | 4 | 9 | 18 | 31 | 48 | +86.1% | `accelerating` |
+| Static Rule Grammars | 22 | 20 | 17 | 14 | 11 | -15.9% | `declining` |
+| Symbolic-Neural Hybrids | 2 | 2 | 3 | 8 | 15 | +65.5% | `emerging` (`low_base_warning`) |

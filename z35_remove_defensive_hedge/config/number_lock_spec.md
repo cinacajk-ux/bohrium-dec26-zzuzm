@@ -1,38 +1,8 @@
-# Number Lock Spec (z35)
+# Numeric, Unit & Entity Token-Lock Specification
 
-All source numbers must remain invariant.
-- Lock 1: Verify numeric parity.
-- Lock 2: Verify numeric parity.
-- Lock 3: Verify numeric parity.
-- Lock 4: Verify numeric parity.
-- Lock 5: Verify numeric parity.
-- Lock 6: Verify numeric parity.
-- Lock 7: Verify numeric parity.
-- Lock 8: Verify numeric parity.
-- Lock 9: Verify numeric parity.
-- Lock 10: Verify numeric parity.
-- Lock 11: Verify numeric parity.
-- Lock 12: Verify numeric parity.
-- Lock 13: Verify numeric parity.
-- Lock 14: Verify numeric parity.
-- Lock 15: Verify numeric parity.
-- Lock 16: Verify numeric parity.
-- Lock 17: Verify numeric parity.
-- Lock 18: Verify numeric parity.
-- Lock 19: Verify numeric parity.
-- Lock 20: Verify numeric parity.
-- Lock 21: Verify numeric parity.
-- Lock 22: Verify numeric parity.
-- Lock 23: Verify numeric parity.
-- Lock 24: Verify numeric parity.
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. Token-Lock Invariant
+Before and after editing, extract all numeric literals, SI units, statistical symbols (`p`, `r`, `R^2`, `CI`, `HR`, `OR`), and proper entity names. The multiset of locked tokens in the edited text must match the source text 100% unless an explicit unit conversion was requested.
+
+## 2. Worked Example
+- **Before**: *"It is worth noting that, although our study has various limitations, the model may possibly achieve an AUC of 0.84 (95% CI: 0.78-0.90) in patients >= 65 years."*
+- **After**: *"The model achieves an AUC of 0.84 (95% CI: 0.78-0.90) in patients >= 65 years."*

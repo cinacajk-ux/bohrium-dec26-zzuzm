@@ -1,38 +1,20 @@
-# Dimensional Audit (z07)
+# SI Dimensional-Vector Algebra & Transcendental Purity
 
-Confirm LHS and RHS dimensions match.
-- Unit 1: Check physical consistency.
-- Unit 2: Check physical consistency.
-- Unit 3: Check physical consistency.
-- Unit 4: Check physical consistency.
-- Unit 5: Check physical consistency.
-- Unit 6: Check physical consistency.
-- Unit 7: Check physical consistency.
-- Unit 8: Check physical consistency.
-- Unit 9: Check physical consistency.
-- Unit 10: Check physical consistency.
-- Unit 11: Check physical consistency.
-- Unit 12: Check physical consistency.
-- Unit 13: Check physical consistency.
-- Unit 14: Check physical consistency.
-- Unit 15: Check physical consistency.
-- Unit 16: Check physical consistency.
-- Unit 17: Check physical consistency.
-- Unit 18: Check physical consistency.
-- Unit 19: Check physical consistency.
-- Unit 20: Check physical consistency.
-- Unit 21: Check physical consistency.
-- Unit 22: Check physical consistency.
-- Unit 23: Check physical consistency.
-- Unit 24: Check physical consistency.
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. Seven-Component SI Basis
+Every physical quantity is represented as an integer/rational exponent vector `[M, L, T, I, Theta, N, J]`:
+- Mass (`kg`): `[1, 0, 0, 0, 0, 0, 0]`
+- Length (`m`): `[0, 1, 0, 0, 0, 0, 0]`
+- Time (`s`): `[0, 0, 1, 0, 0, 0, 0]`
+- Current (`A`): `[0, 0, 0, 1, 0, 0, 0]`
+- Temperature (`K`): `[0, 0, 0, 0, 1, 0, 0]`
+- Amount (`mol`): `[0, 0, 0, 0, 0, 1, 0]`
+- Luminous intensity (`cd`): `[0, 0, 0, 0, 0, 0, 1]`
+
+## 2. Operator Rules
+- **Multiplication / Division**: `dim(A * B) = dim(A) + dim(B)`; `dim(A / B) = dim(A) - dim(B)`.
+- **Exponentiation**: `dim(A^k) = k * dim(A)`; `k` itself must be dimensionless.
+- **Addition / Subtraction / Equality**: `dim(A) == dim(B)` component-wise. Any mismatch halts the derivation.
+- **Differentiation / Integration**: `dim(dy/dx) = dim(y) - dim(x)`; `dim(integral y dx) = dim(y) + dim(x)`.
+
+## 3. Transcendental & Special-Function Guard
+Arguments to `exp`, `ln`, `log10`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `erf`, and `Gamma` must reduce to `[0, 0, 0, 0, 0, 0, 0]`. When a problem writes `log(V / V0)`, the ratio `V / V0` is dimensionless; writing `log(V)` alone is a dimensional violation unless `V` is explicitly normalized.

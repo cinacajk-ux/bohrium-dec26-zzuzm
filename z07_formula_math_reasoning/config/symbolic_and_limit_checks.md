@@ -1,38 +1,13 @@
-# Symbolic & Limit Checks (z07)
+# Asymptotic Limit Probes & Numerical Spot-Checking
 
-Verify every step by numerical substitution and limit probes.
-- Check 1: No unverified algebraic leaps.
-- Check 2: No unverified algebraic leaps.
-- Check 3: No unverified algebraic leaps.
-- Check 4: No unverified algebraic leaps.
-- Check 5: No unverified algebraic leaps.
-- Check 6: No unverified algebraic leaps.
-- Check 7: No unverified algebraic leaps.
-- Check 8: No unverified algebraic leaps.
-- Check 9: No unverified algebraic leaps.
-- Check 10: No unverified algebraic leaps.
-- Check 11: No unverified algebraic leaps.
-- Check 12: No unverified algebraic leaps.
-- Check 13: No unverified algebraic leaps.
-- Check 14: No unverified algebraic leaps.
-- Check 15: No unverified algebraic leaps.
-- Check 16: No unverified algebraic leaps.
-- Check 17: No unverified algebraic leaps.
-- Check 18: No unverified algebraic leaps.
-- Check 19: No unverified algebraic leaps.
-- Check 20: No unverified algebraic leaps.
-- Check 21: No unverified algebraic leaps.
-- Check 22: No unverified algebraic leaps.
-- Check 23: No unverified algebraic leaps.
-- Check 24: No unverified algebraic leaps.
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. Mandatory Limit Probes
+For every derived expression `f(x; params)`:
+1. **Small-parameter limit** (`x -> 0+` or `epsilon -> 0`): Expand to leading order and confirm it recovers the linearized or unperturbed baseline.
+2. **Large-parameter limit** (`x -> inf`): Confirm expected decay, saturation, or power-law scaling without spurious divergence.
+3. **Symmetry / Conservation**: If the governing equation is invariant under `x <-> -x` or `a <-> b`, verify `f` preserves that symmetry.
+
+## 2. Multi-Point Numerical Spot-Check
+- Sample at least 5 interior points avoiding branch cuts and poles.
+- Compare numerical quadrature / finite-difference / root-residual against the closed-form candidate.
+- Require `|candidate - reference| / max(1.0, |reference|) < 1e-9`.
+- Record all test points and residuals in `/app/work/audit.json` so reviewers can audit without re-running.

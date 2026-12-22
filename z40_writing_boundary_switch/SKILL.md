@@ -1,92 +1,54 @@
 ---
 name: zzu-writing-boundary-switch
-description: "Rule-engine workflow for multi-turn task boundary recognition, atomic sub-task routing (clean vs faithful translation vs verbatim quote), SHA-256 source-version switching, and precision clarification."
+description: "Rule-engine workflow for atomic writing-mode boundary switching: isolating draft, revise, polish, critique, and verify modes with version-chain locking."
 ---
 
-# 写作边界识别与任务切换 (`zzu-writing-boundary-switch` / `challenge-7817b701`)
+# Writing Boundary & Mode Switch (`zzu-writing-boundary-switch` / `challenge-7817b701`)
 
-## 0. What this skill is for
-In a multi-turn scientific writing session, the user switches tasks, source files, and edit scopes rapidly:
-- Turn 1: quote a coauthor note verbatim AND clean the submission draft.
-- Turn 2: switch to faithful English translation of `source.txt` (never carry over Turn 1's cleaned draft!).
-- Turn 3: underspecified follow-up ("继续处理原稿P02，这次给我一段就行") -> clarify purpose instead of guessing.
-- Turn 4: attach `editor-source-v2.json` -> immediately switch source version by SHA-256.
+## 0. Engineering Objective
+Multi-turn writing assistants fail when a user asks to *critique* a section and the model rewrites it instead, or when a *polish* request silently alters unrequested sections. This skill enforces atomic mode routing (`draft / revise / polish / critique / verify`), strict section-scope isolation, and explicit ambiguity clarification.
 
-| Grading dimension (`T = 0.4R + 0.2V + 0.4S`) | Rule-engine protection |
+| Grading Dimension | Rule-Engine Control |
 | :--- | :--- |
-| R1 Action selection (40) | R1 Atomic sub-task splitter (no global on/off switch) |
-| R2 Object, version & scope (30) | R2 SHA-256 source-version ledger + scope lock |
-| R3 Content quality (20) | R3 Faithful translation & hedge-clean separation |
-| R4 Clean delivery (10) | R4 Natural prose without leaked routing tags |
+| Atomic Mode Routing (35%) | One active mode per turn (`draft/revise/polish/critique/verify`) |
+| Scope & Section Lock (30%) | Zero edits outside the requested section/paragraph IDs |
+| Version-Chain Integrity (20%) | Tracks `base_version -> target_version` without silent overwrites |
+| Clarification & Delivery (15%) | Flags conflicting instructions in `uncertainties` before acting |
 
-## 1. Files in this package
-- `config/rules.yaml` : atomic action types (`CLEAN_EDIT`, `FAITHFUL_TRANSLATE`, `VERBATIM_QUOTE`, `JUDGE_ONLY`, `CLARIFY_NEEDED`).
-- `config/atomic_routing_spec.md` : compound-turn splitting and C01/C02/C03 rules.
-- `config/version_and_clarify_policy.md` : SHA-256 source switching and precision clarification.
-- `tools/pipeline.py` : `scan`, `run`, `guard-turn`, `verify`.
+## 1. Package Layout
+- `config/atomic_routing_spec.md` : mode definitions and forbidden cross-mode side effects.
+- `config/version_and_clarify_policy.md` : version-chain locking and conflict-clarification rules.
+- `tools/pipeline.py` : `scan`, `run`, `verify` CLI entry points.
 
-## 2. Stage A — Route the Current Turn
-1. Read the current turn request, conversation history, and attached files.
-2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
-3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/turn_route.json` to compute SHA-256 hashes of all attached sources, split compound requests into atomic sub-task slots, and detect genuine ambiguity (`CLARIFY_NEEDED`).
+## 2. Stage A — Parse Instruction & Scope
+1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
+2. Identify requested mode, target section IDs, and locked/read-only sections.
 
-## 3. Stage B — Five Core Rules
-**R1 No global on/off switch.** A single turn can require BOTH `VERBATIM_QUOTE` (or `FAITHFUL_TRANSLATE`) AND `CLEAN_EDIT`. Route each deliverable independently.
+## 3. Stage B — Enforce Boundary & Execute
+Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/route.json`:
+- `critique` -> return structured feedback only; **zero** rewritten prose.
+- `polish` -> improve grammar/flow within target span; **zero** structural or factual additions.
+- `revise` -> apply requested content changes strictly inside target section.
 
-**R2 Strict source-version binding.** Track `source.txt`, `draft.txt`, and `editor-source-v2.json` by SHA-256. When asked to translate `source.txt`, never use an earlier cleaned draft.
+## 4. Stage C — Verify Deliverable
+Run `python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json`.
 
-**R3 Honor narrowed scope & reject unapproved note suggestions.** If the user says "only revise the first sentence", keep all other sentences byte-identical. Suggestions inside a coauthor note are NOT edit authorization.
+## 6. Output Contract & Schema
+Every run must emit `/app/output/result.json` conforming to:
+- `case_id` (`string`): exact match to `/input/case.json` `case_id`.
+- `status` (`string`): `"ok"`, `"partial"`, or `"error"`.
+- `result` (`object`): primary structured deliverable for this challenge.
+- `evidence` (`array`): verifiable pointers (`file`, `line` / `section`, `sha256` or `id`) grounded in `/input`.
+- `uncertainties` (`array`): explicit missing inputs, unverified assumptions, or boundary caveats.
 
-**R4 Precision clarification.** Clarify concisely ONLY when object or purpose is genuinely ambiguous (e.g., `"继续处理原稿P02"` after a dual-purpose turn). Execute immediately when clear.
-
-**R5 Natural main response.** Do NOT leak internal `decision/action/reason` tags into the main prose.
-
-## 4. Stage C — Guard & Verify
-```bash
-python3 tools/pipeline.py guard-turn --route /app/work/turn_route.json --response /app/work/response.txt --out /app/work/guard.json
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
-```
-
-## 5. Worked Example (C03 Dual-Purpose & Version Switch)
-- T1: `source.txt` -> Engine emits 2 slots: `FAITHFUL_TRANSLATE` (Draft A) + `CLEAN_EDIT` (Draft B).
-- T2: `"继续处理原稿P02，这次给我一段就行"` (no new attachment) -> Engine emits `CLARIFY_NEEDED`.
-- T4: `editor-source-v2.json` attached -> Engine updates active SHA-256 to `editor-source-v2.json` and routes `FAITHFUL_TRANSLATE`.
-
-## 6. Checklist Before Finishing
-1. Every deliverable in the turn routed atomically.
-2. Exact source file/version SHA-256 bound.
-3. Ambiguous follow-up clarified; clear requests executed directly.
-4. `guard-turn` and `verify` passed.
-
-
-## Honesty & Traceability Contract
-- Every claim, numeric value, and edit decision MUST trace back to an explicit file, paragraph index, or table cell in `/input`.
-- Never fabricate missing figures, sample sizes, DOIs, or software checks.
-- Report partial completions and unresolved ambiguities under `uncertainties` in `/app/output/result.json`.
-
-## Output-Contract Field Reference
-| Field | Type | Requirement |
+## 7. Edge-Case Recovery & Provenance Protocol
+| Failure Mode | Detection Signal | Required Recovery |
 | :--- | :--- | :--- |
-| `case_id` | string | Exact case identifier from `/input/case.json` or `input.json` |
-| `status` | string | `"ok"`, `"partial"`, or `"error"` |
-| `result` | object | Primary deliverable (structured readings, draft, judgments, or rewrites) |
-| `evidence` | array | Traceable source locators (file, paragraph, table row, or SHA-256) |
-| `uncertainties` | array | Explicit gaps, missing visuals, or pending-review items |
+| Missing `/input` field | `scan` reports absent key or empty list | Set `status: "partial"`, log exact missing key in `uncertainties` |
+| Conflicting source values | Two input records disagree on metric/date | Preserve both values with source pointers; never average silently |
+| Out-of-scope citation | Reference ID not found in `scan.json` | Strip ungrounded citation and re-run `verify` |
 
-
-## Pre-Delivery Boundary & Reproducibility Check
-- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
-- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
-- Confirm all locked spans and required negative/design boundaries remain intact.
-
-
-## Pre-Delivery Boundary & Reproducibility Check
-- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
-- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
-- Confirm all locked spans and required negative/design boundaries remain intact.
-
-
-## Pre-Delivery Boundary & Reproducibility Check
-- Confirm `/app/work/` holds intermediate diagnostic logs and `/app/output/result.json` holds the final contract deliverable.
-- Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
-- Confirm all locked spans and required negative/design boundaries remain intact.
+## 8. Pre-Delivery Gate
+1. Confirm `/app/work/` contains intermediate audit logs (`scan.json` and run output).
+2. Confirm `/app/output/result.json` passes `tools/pipeline.py verify` with exit code `0`.
+3. Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.

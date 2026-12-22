@@ -1,38 +1,8 @@
-# Dedup Safety Policy (z24)
+# Exact Deduplication vs Near-Duplicate Quarantine
 
-Never auto-delete near-duplicates with different SHA-256 hashes.
-- Guard 1: Preserve revision lineage.
-- Guard 2: Preserve revision lineage.
-- Guard 3: Preserve revision lineage.
-- Guard 4: Preserve revision lineage.
-- Guard 5: Preserve revision lineage.
-- Guard 6: Preserve revision lineage.
-- Guard 7: Preserve revision lineage.
-- Guard 8: Preserve revision lineage.
-- Guard 9: Preserve revision lineage.
-- Guard 10: Preserve revision lineage.
-- Guard 11: Preserve revision lineage.
-- Guard 12: Preserve revision lineage.
-- Guard 13: Preserve revision lineage.
-- Guard 14: Preserve revision lineage.
-- Guard 15: Preserve revision lineage.
-- Guard 16: Preserve revision lineage.
-- Guard 17: Preserve revision lineage.
-- Guard 18: Preserve revision lineage.
-- Guard 19: Preserve revision lineage.
-- Guard 20: Preserve revision lineage.
-- Guard 21: Preserve revision lineage.
-- Guard 22: Preserve revision lineage.
-- Guard 23: Preserve revision lineage.
-- Guard 24: Preserve revision lineage.
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. Two-Tier Dedup Policy
+- **Tier 1 (Exact SHA-256 Match)**: Byte-identical files. Retain the copy with the cleanest metadata/shortest path; record all other copies as `exact_duplicate` pointing to `canonical_path`.
+- **Tier 2 (Near-Duplicate)**: Matching DOI or normalized title similarity `>= 0.85`, but different SHA-256 (e.g., preprint vs camera-ready, annotated vs clean PDF). **Prohibited from deletion** — place in `quarantine_review` with side-by-side size and hash metadata.
+
+## 2. Reversible Manifest
+Every rename or dedup action emits `{ "action", "src", "dst", "sha256", "reason" }` so any batch can be rolled back 1:1.

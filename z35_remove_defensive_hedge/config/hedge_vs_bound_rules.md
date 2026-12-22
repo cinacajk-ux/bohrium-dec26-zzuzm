@@ -1,38 +1,11 @@
-# Hedge vs Bound Rules (z35)
+# Removable Defensive Hedges vs Protected Scientific Bounds
 
-Never delete design bounds or null results.
-- Rule 1: Separate empty caveat from real boundary.
-- Rule 2: Separate empty caveat from real boundary.
-- Rule 3: Separate empty caveat from real boundary.
-- Rule 4: Separate empty caveat from real boundary.
-- Rule 5: Separate empty caveat from real boundary.
-- Rule 6: Separate empty caveat from real boundary.
-- Rule 7: Separate empty caveat from real boundary.
-- Rule 8: Separate empty caveat from real boundary.
-- Rule 9: Separate empty caveat from real boundary.
-- Rule 10: Separate empty caveat from real boundary.
-- Rule 11: Separate empty caveat from real boundary.
-- Rule 12: Separate empty caveat from real boundary.
-- Rule 13: Separate empty caveat from real boundary.
-- Rule 14: Separate empty caveat from real boundary.
-- Rule 15: Separate empty caveat from real boundary.
-- Rule 16: Separate empty caveat from real boundary.
-- Rule 17: Separate empty caveat from real boundary.
-- Rule 18: Separate empty caveat from real boundary.
-- Rule 19: Separate empty caveat from real boundary.
-- Rule 20: Separate empty caveat from real boundary.
-- Rule 21: Separate empty caveat from real boundary.
-- Rule 22: Separate empty caveat from real boundary.
-- Rule 23: Separate empty caveat from real boundary.
-- Rule 24: Separate empty caveat from real boundary.
-- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
-- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
+## 1. Removable Defensive Hedges
+- Apologetic meta-openers: *"Although our study inevitably suffers from several limitations..."*
+- Double-hedged modals: *"may potentially possibly indicate"*, *"appears to somewhat suggest"*
+- Unnecessary self-deprecation not tied to a concrete methodological constraint.
+
+## 2. Protected Scientific Bounds (NEVER Delete)
+- Statistical precision: `p < 0.01`, `95% CI [0.71, 0.92]`, `AUC = 0.84`.
+- Population / regime scope: *"in patients aged >= 65 years"*, *"at temperatures below 300 K"*.
+- Grounded study design limits: *"single-center retrospective cohort (n = 180)"*.

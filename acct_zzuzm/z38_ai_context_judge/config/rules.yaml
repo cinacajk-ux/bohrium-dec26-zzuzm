@@ -1,8 +1,0 @@
-version: "1.0"
-skill: zzu-ai-context-judge
-challenge_id: ai-53cb5f80
-allowed_verdicts:
-  - "应修改"
-  - "应保留"
-forbid_rewrite: true
-forbid_scope_expansion: true

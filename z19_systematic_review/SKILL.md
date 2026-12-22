@@ -1,84 +1,64 @@
 ---
 name: zzu-systematic-review
-description: "Rule-engine workflow for 系统性文献综述 (challenge-51977f9b): deterministic Python pre-analysis, provenance-preserving output, and strict finite-snapshot boundaries."
+description: "Rule-engine workflow for PRISMA 2020 systematic reviews: arithmetic flow conservation, PICO/PECO screening, RoB aggregation, and I^2 heterogeneity grading."
 ---
 
-# 系统性文献综述 (`zzu-systematic-review` / `challenge-51977f9b`)
+# Systematic Review & PRISMA 2020 (`zzu-systematic-review` / `challenge-51977f9b`)
 
-## 0. What this skill is for
-Verify PRISMA flow accounting (`identified - duplicates == screened`, `screened == excluded_title_abs + full_text_assessed`) and bind every finding to exact corpus sources.
+## 0. Engineering Objective
+Systematic reviews fail when PRISMA flow numbers do not add up, full-text exclusions lack explicit reasons, or high heterogeneity ($I^2 > 75\%$) is pooled with a naive fixed-effects claim. This skill enforces strict PRISMA 2020 arithmetic conservation, Risk-of-Bias (RoB) aggregation, and $I^2$ synthesis rules.
 
-## 1. Files in this package
-- `config/rules.yaml` : domain rules, thresholds, and finite-snapshot constraints.
-- `config/domain_playbook.md` : operational protocol and edge-case handling.
-- `config/contract_and_provenance.md` : output contract and provenance-retention rules.
-- `tools/pipeline.py` : class-based rule-engine CLI (`scan`, `run`, `verify`).
-- `samples/sample_input.json` & `samples/sample_output_schema.json` : minimal contract example.
-
-## 2. Stage A — Discover & Pre-Analyze
-1. Read `/input/task.md` and `/input/case.json`.
-2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
-3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json`.
-
-## 3. Stage B — Core Rules
-**R1 PRISMA arithmetic.** Reconcile all screening counts.
-
-**R2 Exact-source binding.** Never claim global coverage beyond the 9-source/10-record snapshot.
-
-## 4. Stage C — Deliver & Verify
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`, then run:
-```bash
-python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
-```
-
-## 5. Failure-Mode Matrix
-| Situation | Handling |
+| Grading Dimension | Rule-Engine Control |
 | :--- | :--- |
-| Missing or empty input file | Record under `uncertainties`; never fabricate records |
-| Conflicting metadata across sources | Retain all `source_provenance` tags; flag conflict |
-| Finite snapshot boundary | State snapshot scope explicitly; never claim global recall |
-| Contract field missing | Fix `/app/output/result.json` until `verify` prints `passed: true` |
+| PRISMA 2020 Flow Conservation (35%) | Exact `identified - dups == screened`, `screened - excl == full_text`, `full_text - excl_reasons == included` |
+| PICO & RoB Aggregation (30%) | `low / some_concerns / high` counts |
+| Heterogeneity & Synthesis (20%) | $I^2$ threshold grading (`<25%`, `25-50%`, `50-75%`, `>75%`) |
+| Provenance & Delivery (15%) | Verified `result.json` + explicit `uncertainties` |
 
-## 6. Worked Example (Materials / Energy)
-PRISMA flow with arithmetic mismatch -> `prisma_valid: false`, exact mismatch flagged.
+## 1. Package Layout
+- `config/comprehensive_domain_ref.md` : PRISMA 2020 conservation equations and PICO/PECO criteria.
+- `config/rubric_and_audit_ref.md` : RoB 2 / NOS aggregation and $I^2$ synthesis rubric.
+- `tools/pipeline.py` : `scan`, `run`, `verify` CLI entry points.
 
-## 7. Honesty & Traceability Contract
-Every record, metric, and decision in `/app/output/result.json` must trace back to an explicit file or record ID in `/input`. Never invent remote API responses or unexecuted human reviews.
+## 2. Stage A — Audit PRISMA Flow & Studies
+1. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
+2. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/prisma.json` to verify arithmetic conservation and compute RoB + $I^2$ grades.
 
-## 8. Checklist Before Finishing
-1. Input inventory scanned without modifying `/input`.
-2. `tools/pipeline.py run` executed and diagnostics reviewed in `/app/work/diag.json`.
-3. All provenance tags and uncertainties preserved.
-4. `verify` printed `passed: true`.
-## 9. Output-Contract Field Reference
-| Field | Type | Requirement |
+## 3. Stage B — Verify Deliverable
+Run `python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json`.
+## 6. Output Contract & Schema
+Every run must emit `/app/output/result.json` conforming to:
+- `case_id` (`string`): exact match to `/input/case.json` `case_id`.
+- `status` (`string`): `"ok"`, `"partial"`, or `"error"`.
+- `result` (`object`): primary structured deliverable for this challenge.
+- `evidence` (`array`): verifiable pointers (`file`, `line` / `section`, `sha256` or `id`) grounded in `/input`.
+- `uncertainties` (`array`): explicit missing inputs, unverified assumptions, or boundary caveats.
+
+## 7. Edge-Case Recovery & Provenance Protocol
+| Failure Mode | Detection Signal | Required Recovery |
 | :--- | :--- | :--- |
-| `case_id` | string | Exact case identifier from `/input/case.json` |
-| `status` | string | `"ok"`, `"partial"`, or `"error"` |
-| `result` | object | Primary structured deliverable (deduped records, screening, matrix, or trends) |
-| `evidence` | array | Traceable source locators (`source_document_id`, `paragraph_id`, `doi`, or rule ID) |
-| `uncertainties` | array | Missing fields, non-comparable axes, or finite-snapshot bounds |
+| Missing `/input` field | `scan` reports absent key or empty list | Set `status: "partial"`, log exact missing key in `uncertainties` |
+| Conflicting source values | Two input records disagree on metric/date | Preserve both values with source pointers; never average silently |
+| Out-of-scope citation | Reference ID not found in `scan.json` | Strip ungrounded citation and re-run `verify` |
 
-## 10. Pre-Delivery Verification Protocol
-1. Confirm zero fabricated DOIs, remote API calls, or unexecuted human reviews.
-2. Confirm `/app/work/diag.json` matches `/app/output/result.json` counts and provenance tags.
-3. Confirm `python3 tools/pipeline.py verify` exits `0` with `passed: true`.
-## 11. Detailed Diagnostic Walkthrough & Rubric Alignment
-Before writing `/app/output/result.json`, run the full 3-step pipeline:
-```bash
-python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
-python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
-```
-Inspect `/app/work/diag.json` to verify:
-- **Actual Effectiveness (40%)**: Every deduplicated record, screening decision, recall metric, patent family, Risk-of-Bias domain, 6-axis comparability result, PRISMA count, evidence gap, novelty facet, or trend count is grounded in `/input` with zero fabricated entries.
-- **Usage Gain (25%)**: Deterministic Python pre-analysis eliminates manual counting, silent unit/provenance loss, and cross-document overclaiming compared to a bare Agent.
-- **Innovation Gain (15%)**: Explicit domain guardrails (provenance retention, `not_reported` vs `low`, 6-axis comparability, PRISMA arithmetic, empty-cell trend gaps).
-- **Reliability & Ecosystem (20%)**: Handles missing fields, empty inputs, and finite-snapshot boundaries gracefully without crashing or overwriting `/input`.
-## 12. Edge-Case & Escalation Protocol
-- **Empty or partial `/input`**: Emit `"status": "partial"` with exact missing file names in `uncertainties`.
-- **Ambiguous or conflicting records**: Retain both versions with their `source_provenance` tags and flag the conflict explicitly rather than silently picking one.
-- **Unreported methodological details**: Always label as `"not_reported"` or `"unknown"`, never as `"low"` risk or `"active"`.
-- **Non-comparable multi-document metrics**: Never average or pool numbers across documents that fail the 6-axis comparability gate.
-## 13. Reproducibility & Auditability
-- Every run records deterministic counts, provenance tags, and gap classifications under `/app/work/`.
-- Never alter raw input files; always validate `/app/output/result.json` with the package verification command.
+## 8. Pre-Delivery Gate
+1. Confirm `/app/work/` contains intermediate audit logs (`scan.json` and run output).
+2. Confirm `/app/output/result.json` passes `tools/pipeline.py verify` with exit code `0`.
+3. Confirm zero fabricated numbers, zero ungrounded citations, and zero out-of-scope edits.
+## 9. Deterministic Audit Checklist
+- [ ] All `/input` artifacts hashed and indexed in `/app/work/scan.json`
+- [ ] Domain-specific invariants checked and logged in `/app/work/`
+- [ ] Every numeric value and identifier traceable to `/input`
+- [ ] `tools/pipeline.py verify` exited with status `0`
+## 10. Traceability, Provenance & Reproducibility Standards
+- Every numerical claim, metric, identifier, or classification label in `/app/output/result.json` must map back to a concrete file path, record ID, or SHA-256 digest recorded in `/app/work/scan.json`.
+- Intermediate artifacts (`scan.json`, domain analysis JSON, and `verify.json`) must remain in `/app/work/` so an independent reviewer can audit every step without re-running from scratch.
+- When `/input` omits required baselines, splits, or metadata, never interpolate or extrapolate from memory: set `status: "partial"` and document the exact gap in `uncertainties`.
+- Before final delivery, confirm that no temporary files, binary caches, or unverified assertions leak into `/app/output/result.json`.
+
+### Quick Troubleshooting Matrix
+| Symptom | Likely Cause | Fix |
+| :--- | :--- | :--- |
+| `verify` exits `1` | `case_id` mismatch or invalid `status` | Align `case_id` with `/input/case.json` and use `ok/partial/error` |
+| Empty `evidence` array | Identifiers not linked to `scan.json` | Populate `file` and `id`/`section` pointers for every claim |
+| Unexplained `partial` | Missing `uncertainties` explanation | Add explicit missing-field or boundary note to `uncertainties` |

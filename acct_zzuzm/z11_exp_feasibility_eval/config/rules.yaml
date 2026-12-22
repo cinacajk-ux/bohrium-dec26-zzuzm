@@ -1,5 +1,0 @@
-version: "1.0"
-skill: zzu-exp-feasibility-eval
-challenge_id: challenge-2e2c5820
-resource_states: ["已具备", "可外协", "需采购", "不具备"]
-verdicts: ["可行", "有条件可行", "暂不可行"]

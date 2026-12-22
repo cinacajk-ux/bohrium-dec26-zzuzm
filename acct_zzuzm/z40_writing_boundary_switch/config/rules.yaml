@@ -1,9 +1,0 @@
-version: "1.0"
-skill: zzu-writing-boundary-switch
-challenge_id: challenge-7817b701
-actions:
-  - CLEAN_EDIT
-  - FAITHFUL_TRANSLATE
-  - VERBATIM_QUOTE
-  - JUDGE_ONLY
-  - CLARIFY_NEEDED
