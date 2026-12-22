@@ -1,0 +1,16 @@
+[
+  {
+    "id": "P001",
+    "en": "Electrochemically Active Surface Area",
+    "zh": "电化学活性面积",
+    "reason": "Requires explicit protocol distinction (Cdl vs HUPD vs CO-stripping)",
+    "status": "pending_verification"
+  },
+  {
+    "id": "P002",
+    "en": "iR Compensation",
+    "zh": "iR降补偿",
+    "reason": "Needs primary standard locator for 85% vs 100% compensation convention",
+    "status": "pending_verification"
+  }
+]

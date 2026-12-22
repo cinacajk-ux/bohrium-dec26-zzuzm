@@ -1,0 +1,13 @@
+{
+  "case_id": "sample-36",
+  "outline": [
+    {
+      "text": "92.3% removal",
+      "source_status": "confirmed"
+    }
+  ],
+  "word_budget": {
+    "min": 80,
+    "max": 140
+  }
+}

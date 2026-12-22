@@ -1,0 +1,12 @@
+version: "1.0"
+skill: zzu-remove-defensive-hedge
+challenge_id: challenge-44dab433
+redundant_classes:
+  - REDUNDANT_STRAWMAN
+  - UNFOUNDED_CONFOUNDER
+  - EMPTY_CAVEAT_STACK
+protected_classes:
+  - PROTECTED_DESIGN_BOUND
+  - PROTECTED_NULL_RESULT
+  - PROTECTED_RECORD_LIMIT
+  - LOCKED_SPAN

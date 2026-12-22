@@ -1,0 +1,30 @@
+version: "1.0"
+skill: zzu-sci-figure-interp
+challenge_id: challenge-f35e4ca5
+evidence_tiers:
+  - "图中直接可读"
+  - "合理推断"
+  - "无法确定"
+axis_types:
+  - linear
+  - log10
+  - dual_y
+rules:
+  - id: R1
+    name: ground_truth_priority
+    description: "Actual input files and original paper override mistaken metadata labels."
+  - id: R2
+    name: axis_and_unit_lock
+    description: "Preserve exact axis scale type, tick intervals, and physical units."
+  - id: R3
+    name: complete_element_capture
+    description: "Extract curves, error bars, peaks, significance stars, scale bars, and all tables."
+  - id: R4
+    name: three_tier_evidence
+    description: "Tag every claim with 图中直接可读, 合理推断, or 无法确定."
+  - id: R5
+    name: missing_visual_gaps
+    description: "List unprovided figures in missing_visual_gaps; never fabricate."
+  - id: R6
+    name: contract_delivery
+    description: "Deliver structured result.json with case_id, status, evidence, uncertainties."

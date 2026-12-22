@@ -1,0 +1,9 @@
+version: "1.0"
+skill: zzu-exp-anomaly-interp
+challenge_id: challenge-8354c69a
+mad_z_threshold: 3.5
+iqr_multiplier: 1.5
+epistemic_tiers:
+  - observed_data_anomaly
+  - plausible_mechanism_hypothesis
+  - unconfirmed_needs_wet_check

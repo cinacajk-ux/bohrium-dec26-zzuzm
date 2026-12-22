@@ -1,0 +1,6 @@
+version: "1.0"
+skill: zzu-ai-faithful-rewrite
+challenge_id: ai-e194e609
+target_pattern: "E0[1-9]"
+forbid_status_inflation: true
+forbid_unnumbered_edits: true

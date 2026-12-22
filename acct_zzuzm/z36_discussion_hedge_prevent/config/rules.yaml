@@ -1,0 +1,9 @@
+version: "1.0"
+skill: zzu-discussion-hedge-prevent
+challenge_id: challenge-b54a152b
+outline_buckets:
+  - CONFIRMED_FACT
+  - VERIFIED_LIMITATION
+  - UNVERIFIED_QUERY
+  - FUTURE_DIRECTION
+forbid_leaked_tables_in_body: true

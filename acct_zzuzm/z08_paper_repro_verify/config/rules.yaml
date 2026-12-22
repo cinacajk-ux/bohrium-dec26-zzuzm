@@ -1,0 +1,8 @@
+version: "1.0"
+skill: zzu-paper-repro-verify
+challenge_id: challenge-da62e8d4
+default_abs_tol: 0.01
+verdicts:
+  - reproducible
+  - partially_reproducible
+  - not_reproducible

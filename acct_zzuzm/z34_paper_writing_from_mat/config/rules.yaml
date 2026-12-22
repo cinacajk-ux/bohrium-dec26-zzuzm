@@ -1,0 +1,19 @@
+version: "1.0"
+skill: zzu-paper-writing-from-mat
+challenge_id: challenge-308a6fdc
+rules:
+  - id: R1
+    name: material_only_fact_lock
+    description: "All numbers, units, and sample sizes must trace to indexed materials."
+  - id: R2
+    name: claim_citation_binding
+    description: "Verify every citation against bibliography and claim scope."
+  - id: R3
+    name: required_section_and_gap_tags
+    description: "Mark missing required items with [GAP] instead of fabricating."
+  - id: R4
+    name: editable_delivery
+    description: "Deliver a complete editable draft, not an outline."
+  - id: R5
+    name: ungrounded_number_audit
+    description: "Audit draft numbers and citations against material_index.json."

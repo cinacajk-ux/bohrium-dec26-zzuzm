@@ -1,0 +1,12 @@
+{
+  "case_id": "sample-29",
+  "status": "ok",
+  "claims": [
+    {
+      "text": "eta_10 = 245 mV",
+      "evidence_tier": "图中直接可读"
+    }
+  ],
+  "missing_visual_gaps": [],
+  "uncertainties": []
+}

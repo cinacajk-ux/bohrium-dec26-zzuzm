@@ -1,0 +1,5 @@
+version: "1.0"
+skill: zzu-lit-data-standardize
+challenge_id: challenge-f4bca185
+target_unit: mg/L
+forbid_cross_condition_merge: true
