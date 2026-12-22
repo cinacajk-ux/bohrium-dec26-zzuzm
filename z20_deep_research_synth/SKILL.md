@@ -83,3 +83,14 @@ Inspect `/app/work/diag.json` to verify:
 - Every run records deterministic counts, provenance tags, and gap classifications under `/app/work/`.
 - Never alter raw input files; always validate `/app/output/result.json` with the package verification command.
 - Preserve all source identifiers and uncertainties verbatim in `/app/output/result.json`.
+
+## Multi-Source Synthesis & Confidence Rubric
+When synthesizing across heterogeneous local papers, never merge contradictory claims into a vague compromise sentence. Apply this explicit four-step synthesis protocol:
+1. **Question Decomposition**: Break the research question into atomic sub-claims (mechanism, effect direction, effect magnitude, applicability boundary, and reproducibility).
+2. **Evidence Triangulation**: Map every sub-claim to all supporting (`+`), contradicting (`-`), and neutral/inconclusive (`0`) local `doc_id`s with exact locators (section, table, row, or quote).
+3. **Conflict Resolution Matrix**: When sources disagree, compare (a) study design/rigor, (b) dataset/population/split, (c) measurement unit/protocol, and (d) sample size before assigning a provisional verdict.
+4. **Confidence Grading**:
+   - `high`: >= 2 independent compatible sources agree with zero unresolved conflicts;
+   - `moderate`: 1 strong source or minor methodological variance across sources;
+   - `low`: conflicting findings, missing controls, or small sample size;
+   - `insufficient_evidence`: zero direct evidence in `/input`.

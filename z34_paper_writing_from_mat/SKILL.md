@@ -87,3 +87,8 @@ Case: Catalyst synthesis notes (`notes.docx`) + `xrd_table.csv` (`BET = 148.2 m^
 | `result` | object | Primary deliverable (structured readings, draft, judgments, or rewrites) |
 | `evidence` | array | Traceable source locators (file, paragraph, table row, or SHA-256) |
 | `uncertainties` | array | Explicit gaps, missing visuals, or pending-review items |
+
+## Material Numeric Lock & IMRaD Traceability Gate
+- **100% Material Provenance**: Every number, sample size (`n`), percentage, p-value, and experimental condition written into the draft MUST trace verbatim to a cell or sentence in the provided input materials.
+- **Zero Invented References**: Only cite papers explicitly supplied in `/input`. Never fabricate background statistics, benchmark scores, or placeholder DOIs.
+- **IMRaD Completeness & Claim Calibration**: Confirm Introduction (gap + objective), Methods (design + parameters from materials), Results (exact data without over-interpretation), and Discussion (grounded findings + documented limitations + future work) stay consistent in numbers and claim strength.

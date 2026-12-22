@@ -86,3 +86,8 @@ Verify `/app/work/diag.json` against the rubric:
 5. **Pipeline Stage Separation**: Keep scan (discovery), 
 un (analysis), and erify (gate check) decoupled so downstream CI hooks can validate outputs independently.
 6. **Regression Safety**: All CLI modes exit 0 on valid inputs and emit machine-readable JSON.
+
+## Strict Grounding & Abstention Protocol
+- **Exact Anchor Requirement**: Every factual claim in the answer MUST attach at least one verifiable locator (`[doc_id#section/line]`) and match the source document verbatim in numbers, units, and polarity.
+- **Mandatory Abstention (`insufficient_evidence`)**: When the question asks for a value, comparison, or mechanism not explicitly stated in `/input`, return `status: "insufficient_evidence"` and name the exact missing fact—never extrapolate from parametric memory.
+- **Multi-Document Conflict**: When two local sources disagree, present both claims side-by-side with their separate locators instead of silently averaging or picking one.
