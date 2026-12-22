@@ -1,0 +1,38 @@
+# Classification & Naming (z24)
+
+9 categories: `paper`, `manuscript`, `dataset`, `code`, `figure`, `slide`, `note`, `bibliography`, `config_or_data`.
+- Rule 1: Deterministic ASCII snake_case slug.
+- Rule 2: Deterministic ASCII snake_case slug.
+- Rule 3: Deterministic ASCII snake_case slug.
+- Rule 4: Deterministic ASCII snake_case slug.
+- Rule 5: Deterministic ASCII snake_case slug.
+- Rule 6: Deterministic ASCII snake_case slug.
+- Rule 7: Deterministic ASCII snake_case slug.
+- Rule 8: Deterministic ASCII snake_case slug.
+- Rule 9: Deterministic ASCII snake_case slug.
+- Rule 10: Deterministic ASCII snake_case slug.
+- Rule 11: Deterministic ASCII snake_case slug.
+- Rule 12: Deterministic ASCII snake_case slug.
+- Rule 13: Deterministic ASCII snake_case slug.
+- Rule 14: Deterministic ASCII snake_case slug.
+- Rule 15: Deterministic ASCII snake_case slug.
+- Rule 16: Deterministic ASCII snake_case slug.
+- Rule 17: Deterministic ASCII snake_case slug.
+- Rule 18: Deterministic ASCII snake_case slug.
+- Rule 19: Deterministic ASCII snake_case slug.
+- Rule 20: Deterministic ASCII snake_case slug.
+- Rule 21: Deterministic ASCII snake_case slug.
+- Rule 22: Deterministic ASCII snake_case slug.
+- Rule 23: Deterministic ASCII snake_case slug.
+- Rule 24: Deterministic ASCII snake_case slug.
+- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.

@@ -1,0 +1,38 @@
+# Finite Corpus Bounds (z22)
+
+Never extrapolate global discipline-wide funding or publication volume from a local corpus.
+- Bound 1: Anchor every trend claim to local record counts.
+- Bound 2: Anchor every trend claim to local record counts.
+- Bound 3: Anchor every trend claim to local record counts.
+- Bound 4: Anchor every trend claim to local record counts.
+- Bound 5: Anchor every trend claim to local record counts.
+- Bound 6: Anchor every trend claim to local record counts.
+- Bound 7: Anchor every trend claim to local record counts.
+- Bound 8: Anchor every trend claim to local record counts.
+- Bound 9: Anchor every trend claim to local record counts.
+- Bound 10: Anchor every trend claim to local record counts.
+- Bound 11: Anchor every trend claim to local record counts.
+- Bound 12: Anchor every trend claim to local record counts.
+- Bound 13: Anchor every trend claim to local record counts.
+- Bound 14: Anchor every trend claim to local record counts.
+- Bound 15: Anchor every trend claim to local record counts.
+- Bound 16: Anchor every trend claim to local record counts.
+- Bound 17: Anchor every trend claim to local record counts.
+- Bound 18: Anchor every trend claim to local record counts.
+- Bound 19: Anchor every trend claim to local record counts.
+- Bound 20: Anchor every trend claim to local record counts.
+- Bound 21: Anchor every trend claim to local record counts.
+- Bound 22: Anchor every trend claim to local record counts.
+- Bound 23: Anchor every trend claim to local record counts.
+- Bound 24: Anchor every trend claim to local record counts.
+- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.

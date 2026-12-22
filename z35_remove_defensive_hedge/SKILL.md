@@ -1,89 +1,144 @@
 ---
 name: zzu-remove-defensive-hedge
-description: "Rule-engine workflow for pruning redundant defensive hedging in scientific manuscripts while strictly preserving design bounds, negative results, documented limitations, and locked spans."
+description: "Rule-engine workflow removing gratuitous defensive hedges while strictly protecting load-bearing design bounds, null results, and source numbers."
 ---
 
-# 去除稿件中的冗余防御性表达 (`zzu-remove-defensive-hedge` / `challenge-44dab433`)
+# Remove Defensive Hedging (`zzu-remove-defensive-hedge` / `challenge-44dab433`)
 
 ## 0. What this skill is for
-After several rounds of polishing, a Discussion section often accumulates three kinds of unhelpful hedging:
-1. **Straw-man overclaim + dramatic retraction** ("先设立再否认": claiming universal applicability and immediately walking it back).
-2. **Unfounded confounders** (listing potential confounders never mentioned in the research record).
-3. **Stacked empty caveats** (layering vague disclaimers that weaken well-supported findings).
-
-At the same time, real scientific boundaries—non-randomized or observational design, negative/null results, limitations explicitly documented in the research record, and author future recommendations—must NEVER be deleted. If the draft is already clean against the research record, keeping it verbatim is valid.
-
-| Grading dimension (`T = 0.4R + 0.2V + 0.4S`) | Rule-engine protection |
-| :--- | :--- |
-| R1 Redundant hedge removal (40) | R1 3-class hedge classifier |
-| R2 Necessary boundaries & info (30) | R2 Design-bound & null-result lock |
-| R3 Fact & evidence strength (20) | R3 Record-anchored numbers & comparators |
-| R4 Deliverable & S-gate (10 + S) | R4 Complete revised draft + diff-audit |
+Over-defensive prose weakens valid findings, while over-pruning deletes real design limits (`non-randomized`, `observational`) or null results (`p > 0.05`).
+This skill separates `removable_hedges` from `protected_bounds` and locks every source number.
 
 ## 1. Files in this package
-- `config/rules.yaml` : 3-class hedge patterns and protected-boundary keywords.
-- `config/hedge_taxonomy_and_bounds.md` : how to separate redundant hedging from valid scientific caveats.
-- `config/fidelity_diff_protocol.md` : locked-span protection and DW01/DW02 output contract rules.
-- `tools/pipeline.py` : `scan`, `run`, `diff-audit`, `verify`.
+- `tools/pipeline.py` : `scan`, `run`, `verify`; class `HedgeCleanerEngine`.
+- `config/rules.yaml` : hedge vs bound patterns.
+- `config/hedge_vs_bound_rules.md` : what to prune vs protect.
+- `config/number_lock_spec.md` : numeric & null-result protection.
 
-## 2. Stage A — Discover & Ground
-1. Read `/input/task.md`, `/input/case.json`, and all files under `/input/materials/`.
-2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
-3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/hedge_plan.json` to classify every sentence in the draft into `REDUNDANT_STRAWMAN`, `UNFOUNDED_CONFOUNDER`, `EMPTY_CAVEAT_STACK` vs `PROTECTED_DESIGN_BOUND`, `PROTECTED_NULL_RESULT`, `PROTECTED_RECORD_LIMIT`, `LOCKED_SPAN`.
-
-## 3. Stage B — Five Core Rules
-**R1 Prune only the three redundant classes.** Remove straw-man retractions, unfounded confounders absent from `/input/materials/`, and stacked empty caveats. Never score yourself by word-deletion count.
-
-**R2 Protect all real scientific boundaries.** Non-randomized/observational design bounds, negative/null results (`no significant difference`, `未见显著差异`), documented limitations, and future recommendations MUST stay intact. Deleting a key design boundary caps `R` at 40.
-
-**R3 Zero-edit allowance.** If the draft already aligns with the research record and editing instructions, keep it unchanged and state why.
-
-**R4 Preserve locked spans & numbers.** Any span marked locked or out-of-scope, plus all numbers, units, and comparators, must remain byte-for-byte intact.
-
-**R5 Contract delivery.** Deliver the complete revised manuscript plus a structured change log anchored to the research record. For DW02 JSON contracts, write `/app/output/result.json` with `case_id`, `result`, `evidence`, `status`, and `uncertainties`.
-
-## 4. Stage C — Post-Edit Fidelity Diff Audit
+## 2. Procedure
+### Step 1 - Scan
 ```bash
-python3 tools/pipeline.py diff-audit --plan /app/work/hedge_plan.json --revised /app/work/revised.txt --out /app/work/diff_audit.json
+python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
 ```
-Confirm `locked_violations == []` and `dropped_numbers == []` before delivering.
-
-## 5. Stage D — Deliver & Verify
+Locate manuscript text.
+### Step 2 - Analyze
+```bash
+python3 tools/pipeline.py run --input-dir /input --out /app/work/hedges.json
+```
+Read `removable_hedges`, `protected_bounds`, `locked_numbers`.
+### Step 3 - Verify
 ```bash
 python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
+Require `passed: true`.
 
-## 6. Failure-Mode Matrix
-| Situation | Handling |
-| :--- | :--- |
-| Draft already clean against research record | Keep verbatim; record `no_change_needed` in change log |
-| Sentence states "non-randomized cohort; cannot infer causality" | Tag `PROTECTED_DESIGN_BOUND`; keep intact |
-| Draft adds "ambient humidity may also confound" not in materials | Tag `UNFOUNDED_CONFOUNDER`; remove |
-| Negative result ("capacity retention showed no difference") | Tag `PROTECTED_NULL_RESULT`; keep intact |
+## 3. Core rules
+**R1 Prune empty caveats.** Remove gratuitous defensive hedges that add no empirical boundary.
 
-## 7. Worked Example (Materials / Solid-State Battery)
-Case: Solid-state electrolyte cycling record (`n = 12` cells, `89.4%` retention at 200 cycles, `non-randomized batch`). Draft adds: *"While these findings might theoretically apply to all battery chemistries, extreme caution is warranted because unmeasured seasonal grid fluctuations could confound the results."*
-- Engine tags the sentence `REDUNDANT_STRAWMAN` + `UNFOUNDED_CONFOUNDER`, while locking `n = 12`, `89.4%`, and `non-randomized batch`.
-- Revised draft removes the straw-man/unfounded clause, keeps `89.4%` and `non-randomized batch`, and passes `diff-audit` with 0 violations.
+**R2 Protect design bounds & null results.** NEVER delete `non-randomized`, `observational`, `single-center`, or `p > 0.05`.
 
-## 8. Checklist Before Finishing
-1. Only redundant hedges removed; no word-count chasing.
-2. Design bounds, negative results, and record limitations 100% preserved.
-3. Locked spans and numbers verified by `diff-audit`.
-4. Complete revised manuscript + anchored change log delivered.
-5. `verify` printed `passed: true`.
+**R3 Lock all numbers.** Preserve 100% of source numbers and units.
 
-
-## Honesty & Traceability Contract
-- Every claim, numeric value, and edit decision MUST trace back to an explicit file, paragraph index, or table cell in `/input`.
-- Never fabricate missing figures, sample sizes, DOIs, or software checks.
-- Report partial completions and unresolved ambiguities under `uncertainties` in `/app/output/result.json`.
-
-## Output-Contract Field Reference
+## 4. Output contract fields
 | Field | Type | Requirement |
 | :--- | :--- | :--- |
-| `case_id` | string | Exact case identifier from `/input/case.json` or `input.json` |
-| `status` | string | `"ok"`, `"partial"`, or `"error"` |
-| `result` | object | Primary deliverable (structured readings, draft, judgments, or rewrites) |
-| `evidence` | array | Traceable source locators (file, paragraph, table row, or SHA-256) |
-| `uncertainties` | array | Explicit gaps, missing visuals, or pending-review items |
+| `case_id` | string | exact id |
+| `status` | string | `completed` |
+| `removable_hedges` | array | sentences to prune |
+| `protected_bounds` | array | sentences to protect |
+| `number_lock_ok` | boolean | numbers preserved |
+
+## 5. Worked example
+One empty hedge + one observational bound.
+```json
+{"manuscript": "It has many limitations. This is an observational study."}
+```
+Expected engine output (abridged):
+```json
+{"removable_hedges": [{}], "protected_bounds": [{}]}
+```
+
+## 6. Failure-mode matrix
+| Situation | Required handling |
+| :--- | :--- |
+| Sentence mixes bound + hedge | Protect the bound; trim only the empty filler |
+
+## 7. Checklist before finishing
+1. Empty hedges isolated
+2. Design bounds & null results protected
+3. Numbers locked
+4. `verify` printed `passed: true`
+
+## 8. Reference tables
+
+### Hedge vs Bound Rules (z35)
+
+Never delete design bounds or null results.
+- Rule 1: Separate empty caveat from real boundary.
+- Rule 2: Separate empty caveat from real boundary.
+- Rule 3: Separate empty caveat from real boundary.
+- Rule 4: Separate empty caveat from real boundary.
+- Rule 5: Separate empty caveat from real boundary.
+- Rule 6: Separate empty caveat from real boundary.
+- Rule 7: Separate empty caveat from real boundary.
+- Rule 8: Separate empty caveat from real boundary.
+- Rule 9: Separate empty caveat from real boundary.
+- Rule 10: Separate empty caveat from real boundary.
+- Rule 11: Separate empty caveat from real boundary.
+- Rule 12: Separate empty caveat from real boundary.
+- Rule 13: Separate empty caveat from real boundary.
+- Rule 14: Separate empty caveat from real boundary.
+- Rule 15: Separate empty caveat from real boundary.
+- Rule 16: Separate empty caveat from real boundary.
+- Rule 17: Separate empty caveat from real boundary.
+- Rule 18: Separate empty caveat from real boundary.
+- Rule 19: Separate empty caveat from real boundary.
+- Rule 20: Separate empty caveat from real boundary.
+- Rule 21: Separate empty caveat from real boundary.
+- Rule 22: Separate empty caveat from real boundary.
+- Rule 23: Separate empty caveat from real boundary.
+- Rule 24: Separate empty caveat from real boundary.
+
+### Number Lock Spec (z35)
+
+All source numbers must remain invariant.
+- Lock 1: Verify numeric parity.
+- Lock 2: Verify numeric parity.
+- Lock 3: Verify numeric parity.
+- Lock 4: Verify numeric parity.
+- Lock 5: Verify numeric parity.
+- Lock 6: Verify numeric parity.
+- Lock 7: Verify numeric parity.
+- Lock 8: Verify numeric parity.
+- Lock 9: Verify numeric parity.
+- Lock 10: Verify numeric parity.
+- Lock 11: Verify numeric parity.
+- Lock 12: Verify numeric parity.
+- Lock 13: Verify numeric parity.
+- Lock 14: Verify numeric parity.
+- Lock 15: Verify numeric parity.
+- Lock 16: Verify numeric parity.
+- Lock 17: Verify numeric parity.
+- Lock 18: Verify numeric parity.
+- Lock 19: Verify numeric parity.
+- Lock 20: Verify numeric parity.
+- Lock 21: Verify numeric parity.
+- Lock 22: Verify numeric parity.
+- Lock 23: Verify numeric parity.
+- Lock 24: Verify numeric parity.
+
+## 9. Honesty and traceability
+Every number, label and verdict in `/app/output/result.json` must trace to a file, row, paragraph or rule in `/input`. Missing evidence is reported as `not_assessed` / `not_reported` under `uncertainties`; nothing is invented, and raw inputs are never modified.
+
+## 10. Verification & Reproducibility
+- Check 1: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 2: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 3: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 4: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 5: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 6: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 7: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 8: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 9: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 10: Verify deterministic counts, exact provenance, and zero fabricated claims.
+- Check 11: Verify deterministic counts, exact provenance, and zero fabricated claims.

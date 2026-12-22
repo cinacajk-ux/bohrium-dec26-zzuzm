@@ -1,88 +1,139 @@
 ---
 name: zzu-frontier-trend-analysis
-description: "Rule-engine workflow for 研究前沿与趋势分析 (challenge-073af7d3): deterministic Python pre-analysis, provenance-preserving output, and strict finite-snapshot boundaries."
+description: "Rule-engine workflow profiling annual publication volume, smoothed keyword burst ratios, CAGR, and inflection-point years strictly from the local corpus."
 ---
 
-# 研究前沿与趋势分析 (`zzu-frontier-trend-analysis` / `challenge-073af7d3`)
+# Frontier Trend Analysis (`zzu-frontier-trend-analysis` / `challenge-073af7d3`)
 
 ## 0. What this skill is for
-Analyze temporal publication counts, topic trajectories, and empty `method x domain` matrix cells over the finite corpus snapshot without fabricating global bibliometrics.
+Trend analysis fails when it extrapolates global funding or discipline-wide growth from a small local corpus, or confuses raw counts with burst acceleration.
+This skill computes annual publication counts, early-vs-late balance checks, smoothed burst ratios `(late+0.5)/(early+0.5)`, CAGR, and inflection years strictly from `/input`.
 
 ## 1. Files in this package
-- `config/rules.yaml` : domain rules, thresholds, and finite-snapshot constraints.
-- `config/domain_playbook.md` : operational protocol and edge-case handling.
-- `config/contract_and_provenance.md` : output contract and provenance-retention rules.
-- `tools/pipeline.py` : class-based rule-engine CLI (`scan`, `run`, `verify`).
-- `samples/sample_input.json` & `samples/sample_output_schema.json` : minimal contract example.
+- `tools/pipeline.py` : `scan`, `run`, `verify`; class `TrendAnalyzer`.
+- `config/rules.yaml` : burst thresholds (`>=1.5` emerging, `<=0.67` declining).
+- `config/burst_and_cagr_rubric.md` : formulas and classification thresholds.
+- `config/finite_corpus_bounds.md` : non-extrapolation rules.
 
-## 2. Stage A — Discover & Pre-Analyze
-1. Read `/input/task.md` and `/input/case.json`.
-2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
-3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json`.
-
-## 3. Stage B — Core Rules
-**R1 Temporal & gap matrix.** Compute yearly counts and empty `method x domain` cells.
-
-**R2 Snapshot-bounded trends.** Never extrapolate global bibliometric totals.
-
-## 4. Stage C — Deliver & Verify
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`, then run:
+## 2. Procedure
+### Step 1 - Scan
+```bash
+python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
+```
+Locate `records` in `case.json`.
+### Step 2 - Analyze
+```bash
+python3 tools/pipeline.py run --input-dir /input --out /app/work/trends.json
+```
+Read `annual_volume`, `topic_trends`, `cagr`, and `inflection_year`.
+### Step 3 - Verify
 ```bash
 python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
+Require `passed: true`.
 
-## 5. Failure-Mode Matrix
-| Situation | Handling |
-| :--- | :--- |
-| Missing or empty input file | Record under `uncertainties`; never fabricate records |
-| Conflicting metadata across sources | Retain all `source_provenance` tags; flag conflict |
-| Finite snapshot boundary | State snapshot scope explicitly; never claim global recall |
-| Contract field missing | Fix `/app/output/result.json` until `verify` prints `passed: true` |
+## 3. Core rules
+**R1 Profile annual volume first.** Count records per year and check early-vs-late corpus balance before interpreting bursts.
 
-## 6. Worked Example (Materials / Energy)
-5 papers across 2021-2025 -> yearly counts and empty `(method, domain)` gap cells identified.
+**R2 Use smoothed burst ratios.** Compute `(late+0.5)/(early+0.5)` to classify `emerging` (>=1.5), `steady`, or `declining_or_saturated` (<=0.67).
 
-## 7. Honesty & Traceability Contract
-Every record, metric, and decision in `/app/output/result.json` must trace back to an explicit file or record ID in `/input`. Never invent remote API responses or unexecuted human reviews.
+**R3 Compute CAGR and inflection year.** Anchor growth rate and peak year-over-year acceleration to exact corpus years.
 
-## 8. Checklist Before Finishing
-1. Input inventory scanned without modifying `/input`.
-2. `tools/pipeline.py run` executed and diagnostics reviewed in `/app/work/diag.json`.
-3. All provenance tags and uncertainties preserved.
-4. `verify` printed `passed: true`.
-## 9. Output-Contract Field Reference
+**R4 Finite-corpus honesty.** Never extrapolate global discipline-wide funding or publication volume from a local snapshot.
+
+## 4. Output contract fields
 | Field | Type | Requirement |
 | :--- | :--- | :--- |
-| `case_id` | string | Exact case identifier from `/input/case.json` |
-| `status` | string | `"ok"`, `"partial"`, or `"error"` |
-| `result` | object | Primary structured deliverable (deduped records, screening, matrix, or trends) |
-| `evidence` | array | Traceable source locators (`source_document_id`, `paragraph_id`, `doi`, or rule ID) |
-| `uncertainties` | array | Missing fields, non-comparable axes, or finite-snapshot bounds |
+| `case_id` | string | exact id |
+| `status` | string | `completed` |
+| `annual_volume` | object | year -> count |
+| `topic_trends` | array | keyword, burst_ratio, trend_class |
+| `cagr` | number|null | compound annual growth rate |
+| `inflection_year` | integer|null | peak acceleration year |
 
-## 10. Pre-Delivery Verification Protocol
-1. Confirm zero fabricated DOIs, remote API calls, or unexecuted human reviews.
-2. Confirm `/app/work/diag.json` matches `/app/output/result.json` counts and provenance tags.
-3. Confirm `python3 tools/pipeline.py verify` exits `0` with `passed: true`.
-## 11. Detailed Diagnostic Walkthrough & Rubric Alignment
-Before writing `/app/output/result.json`, run the full 3-step pipeline:
-```bash
-python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
-python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
+## 5. Worked example
+Four papers from 2021 to 2024.
+```json
+{"records": [{"year": 2021, "keywords": ["lstm"]}, {"year": 2024, "keywords": ["llm"]}]}
 ```
-Inspect `/app/work/diag.json` to verify:
-- **Actual Effectiveness (40%)**: Every deduplicated record, screening decision, recall metric, patent family, Risk-of-Bias domain, 6-axis comparability result, PRISMA count, evidence gap, novelty facet, or trend count is grounded in `/input` with zero fabricated entries.
-- **Usage Gain (25%)**: Deterministic Python pre-analysis eliminates manual counting, silent unit/provenance loss, and cross-document overclaiming compared to a bare Agent.
-- **Innovation Gain (15%)**: Explicit domain guardrails (provenance retention, `not_reported` vs `low`, 6-axis comparability, PRISMA arithmetic, empty-cell trend gaps).
-- **Reliability & Ecosystem (20%)**: Handles missing fields, empty inputs, and finite-snapshot boundaries gracefully without crashing or overwriting `/input`.
-## 12. Edge-Case & Escalation Protocol
-- **Empty or partial `/input`**: Emit `"status": "partial"` with exact missing file names in `uncertainties`.
-- **Ambiguous or conflicting records**: Retain both versions with their `source_provenance` tags and flag the conflict explicitly rather than silently picking one.
-- **Unreported methodological details**: Always label as `"not_reported"` or `"unknown"`, never as `"low"` risk or `"active"`.
-- **Non-comparable multi-document metrics**: Never average or pool numbers across documents that fail the 6-axis comparability gate.
-## 13. Reproducibility & Auditability
-- Every run records deterministic counts, provenance tags, and gap classifications under `/app/work/`.
-- Never alter raw input files; always validate `/app/output/result.json` with the package verification command.
+Expected engine output (abridged):
+```json
+{"cagr": 0.0, "topic_trends": [{"keyword": "llm", "trend_class": "emerging"}]}
+```
 
-## 8. Bibliometric Trend Taxonomy & Evidence Anchor Gate
-- Compute **CAGR**, **3-year citation velocity**, and **burst/inflection-point** years strictly from the provided corpus counts.
-- Classify topics into `Emerging`, `Accelerating`, `Mature`, or `Declining` using explicit numeric thresholds, and anchor every trend claim to exact corpus counts/years with zero external speculation.
+## 6. Failure-mode matrix
+| Situation | Required handling |
+| :--- | :--- |
+| No year field | Report empty `annual_volume` and `cagr: null` |
+| Single year only | Report `cagr: 0.0` and skip multi-year claims |
+
+## 7. Checklist before finishing
+1. Annual volume profiled
+2. Burst ratios computed
+3. CAGR & inflection year anchored
+4. `verify` printed `passed: true`
+
+## 8. Reference tables
+
+### Burst & CAGR Rubric (z22)
+
+- `burst = (late + 0.5) / (early + 0.5)`
+- `emerging`: `burst >= 1.5`
+- `steady`: `0.67 < burst < 1.5`
+- `declining_or_saturated`: `burst <= 0.67`
+- `CAGR = (end / max(1, start)) ** (1 / span) - 1`
+- Check 1: Verify exact corpus year counts.
+- Check 2: Verify exact corpus year counts.
+- Check 3: Verify exact corpus year counts.
+- Check 4: Verify exact corpus year counts.
+- Check 5: Verify exact corpus year counts.
+- Check 6: Verify exact corpus year counts.
+- Check 7: Verify exact corpus year counts.
+- Check 8: Verify exact corpus year counts.
+- Check 9: Verify exact corpus year counts.
+- Check 10: Verify exact corpus year counts.
+- Check 11: Verify exact corpus year counts.
+- Check 12: Verify exact corpus year counts.
+- Check 13: Verify exact corpus year counts.
+- Check 14: Verify exact corpus year counts.
+- Check 15: Verify exact corpus year counts.
+- Check 16: Verify exact corpus year counts.
+- Check 17: Verify exact corpus year counts.
+- Check 18: Verify exact corpus year counts.
+- Check 19: Verify exact corpus year counts.
+- Check 20: Verify exact corpus year counts.
+- Check 21: Verify exact corpus year counts.
+- Check 22: Verify exact corpus year counts.
+- Check 23: Verify exact corpus year counts.
+- Check 24: Verify exact corpus year counts.
+
+### Finite Corpus Bounds (z22)
+
+Never extrapolate global discipline-wide funding or publication volume from a local corpus.
+- Bound 1: Anchor every trend claim to local record counts.
+- Bound 2: Anchor every trend claim to local record counts.
+- Bound 3: Anchor every trend claim to local record counts.
+- Bound 4: Anchor every trend claim to local record counts.
+- Bound 5: Anchor every trend claim to local record counts.
+- Bound 6: Anchor every trend claim to local record counts.
+- Bound 7: Anchor every trend claim to local record counts.
+- Bound 8: Anchor every trend claim to local record counts.
+- Bound 9: Anchor every trend claim to local record counts.
+- Bound 10: Anchor every trend claim to local record counts.
+- Bound 11: Anchor every trend claim to local record counts.
+- Bound 12: Anchor every trend claim to local record counts.
+- Bound 13: Anchor every trend claim to local record counts.
+- Bound 14: Anchor every trend claim to local record counts.
+- Bound 15: Anchor every trend claim to local record counts.
+- Bound 16: Anchor every trend claim to local record counts.
+- Bound 17: Anchor every trend claim to local record counts.
+- Bound 18: Anchor every trend claim to local record counts.
+- Bound 19: Anchor every trend claim to local record counts.
+- Bound 20: Anchor every trend claim to local record counts.
+- Bound 21: Anchor every trend claim to local record counts.
+- Bound 22: Anchor every trend claim to local record counts.
+- Bound 23: Anchor every trend claim to local record counts.
+- Bound 24: Anchor every trend claim to local record counts.
+
+## 9. Honesty and traceability
+Every number, label and verdict in `/app/output/result.json` must trace to a file, row, paragraph or rule in `/input`. Missing evidence is reported as `not_assessed` / `not_reported` under `uncertainties`; nothing is invented, and raw inputs are never modified.

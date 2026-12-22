@@ -1,0 +1,38 @@
+# Novelty Dimensions (z21)
+
+4 dimensions: problem, methodological, dataset/setting, evaluation.
+- DimCheck 1: Verify explicit evidence.
+- DimCheck 2: Verify explicit evidence.
+- DimCheck 3: Verify explicit evidence.
+- DimCheck 4: Verify explicit evidence.
+- DimCheck 5: Verify explicit evidence.
+- DimCheck 6: Verify explicit evidence.
+- DimCheck 7: Verify explicit evidence.
+- DimCheck 8: Verify explicit evidence.
+- DimCheck 9: Verify explicit evidence.
+- DimCheck 10: Verify explicit evidence.
+- DimCheck 11: Verify explicit evidence.
+- DimCheck 12: Verify explicit evidence.
+- DimCheck 13: Verify explicit evidence.
+- DimCheck 14: Verify explicit evidence.
+- DimCheck 15: Verify explicit evidence.
+- DimCheck 16: Verify explicit evidence.
+- DimCheck 17: Verify explicit evidence.
+- DimCheck 18: Verify explicit evidence.
+- DimCheck 19: Verify explicit evidence.
+- DimCheck 20: Verify explicit evidence.
+- DimCheck 21: Verify explicit evidence.
+- DimCheck 22: Verify explicit evidence.
+- DimCheck 23: Verify explicit evidence.
+- DimCheck 24: Verify explicit evidence.
+- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.

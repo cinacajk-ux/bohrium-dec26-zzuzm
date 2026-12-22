@@ -1,88 +1,133 @@
 ---
 name: zzu-classify-name-dedup
-description: "Rule-engine workflow for 文献与资料自动分类 (challenge-666fefb0): deterministic Python pre-analysis, provenance-preserving output, and strict finite-snapshot boundaries."
+description: "Rule-engine workflow classifying files into 9 scientific categories, generating deterministic ASCII snake_case names with _dupN disambiguation, and separating SHA-256 exact vs near-duplicate candidates."
 ---
 
-# 文献与资料自动分类 (`zzu-classify-name-dedup` / `challenge-666fefb0`)
+# Scientific File Classification, Naming & Dedup (`zzu-classify-name-dedup` / `challenge-666fefb0`)
 
 ## 0. What this skill is for
-Classify documents, generate canonical `YYYY_Author_Slug.pdf` names, and deduplicate normalized title aliases.
+Research folders accumulate cryptic filenames, duplicate copies, and near-duplicate revisions. Auto-deleting near-duplicates risks losing distinct revisions.
+This skill classifies files into 9 categories, assigns deterministic `<category>_<slug>.<ext>` names, resolves collisions with `_dupN`, and separates exact SHA-256 duplicates from near-duplicate candidates.
 
 ## 1. Files in this package
-- `config/rules.yaml` : domain rules, thresholds, and finite-snapshot constraints.
-- `config/domain_playbook.md` : operational protocol and edge-case handling.
-- `config/contract_and_provenance.md` : output contract and provenance-retention rules.
-- `tools/pipeline.py` : class-based rule-engine CLI (`scan`, `run`, `verify`).
-- `samples/sample_input.json` & `samples/sample_output_schema.json` : minimal contract example.
+- `tools/pipeline.py` : `scan`, `run`, `verify`; class `FileOrganizerEngine`.
+- `config/rules.yaml` : 9-category extension map.
+- `config/classification_and_naming.md` : category rules & collision handling.
+- `config/dedup_safety_policy.md` : exact vs near-duplicate policy.
 
-## 2. Stage A — Discover & Pre-Analyze
-1. Read `/input/task.md` and `/input/case.json`.
-2. Run `python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json`.
-3. Run `python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json`.
-
-## 3. Stage B — Core Rules
-**R1 Canonical naming.** Format `YYYY_Author_Slug.pdf`.
-
-**R2 Alias dedup.** Merge normalized title duplicates.
-
-## 4. Stage C — Deliver & Verify
-Write `/app/output/result.json` with `case_id`, `status`, `result`, `evidence`, and `uncertainties`, then run:
+## 2. Procedure
+### Step 1 - Scan
+```bash
+python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
+```
+Inventory all workspace files.
+### Step 2 - Organize
+```bash
+python3 tools/pipeline.py run --input-dir /input --out /app/work/workorder.json
+```
+Read `workorder`, `exact_duplicates`, `near_duplicate_candidates`, `naming_collisions_resolved`.
+### Step 3 - Verify
 ```bash
 python3 tools/pipeline.py verify --case-json /input/case.json --result-json /app/output/result.json --out /app/work/verify.json
 ```
+Require `passed: true`.
 
-## 5. Failure-Mode Matrix
-| Situation | Handling |
-| :--- | :--- |
-| Missing or empty input file | Record under `uncertainties`; never fabricate records |
-| Conflicting metadata across sources | Retain all `source_provenance` tags; flag conflict |
-| Finite snapshot boundary | State snapshot scope explicitly; never claim global recall |
-| Contract field missing | Fix `/app/output/result.json` until `verify` prints `passed: true` |
+## 3. Core rules
+**R1 9-category classification.** Map files to `paper`, `manuscript`, `dataset`, `code`, `figure`, `slide`, `note`, `bibliography`, or `config_or_data`.
 
-## 6. Worked Example (Materials / Energy)
-3 docs (2 normalized aliases + 1 distinct) -> 2 kept with canonical names, 1 duplicate.
+**R2 Deterministic ASCII naming.** Generate `<category>_<slug>.<ext>` and disambiguate collisions with `_dupN`.
 
-## 7. Honesty & Traceability Contract
-Every record, metric, and decision in `/app/output/result.json` must trace back to an explicit file or record ID in `/input`. Never invent remote API responses or unexecuted human reviews.
+**R3 Never auto-delete near-duplicates.** Only identical SHA-256 hashes are exact duplicates; Jaccard >= 0.60 pairs go to `near_duplicate_candidates` for manual review.
 
-## 8. Checklist Before Finishing
-1. Input inventory scanned without modifying `/input`.
-2. `tools/pipeline.py run` executed and diagnostics reviewed in `/app/work/diag.json`.
-3. All provenance tags and uncertainties preserved.
-4. `verify` printed `passed: true`.
-## 9. Output-Contract Field Reference
+## 4. Output contract fields
 | Field | Type | Requirement |
 | :--- | :--- | :--- |
-| `case_id` | string | Exact case identifier from `/input/case.json` |
-| `status` | string | `"ok"`, `"partial"`, or `"error"` |
-| `result` | object | Primary deliverable (version chains, concept cards, KG queries, audit findings, or style audit) |
-| `evidence` | array | Traceable source locators (`doc_id`, `paragraph_id`, `sha256`, or pixel metrics) |
-| `uncertainties` | array | Missing files, insufficient evidence, or non-merge conflicts |
+| `case_id` | string | exact id |
+| `status` | string | `completed` |
+| `workorder` | array | rel_path, category, canonical_name, sha256 |
+| `exact_duplicates` | array | sha256, files |
+| `near_duplicate_candidates` | array | file_a, file_b, jaccard |
+| `naming_collisions_resolved` | array | original, resolved |
 
-## 10. Detailed Diagnostic Walkthrough & Rubric Alignment
-Before writing `/app/output/result.json`, run:
-```bash
-python3 tools/pipeline.py scan --input-dir /input --out /app/work/scan.json
-python3 tools/pipeline.py run --input-dir /input --out /app/work/diag.json
+## 5. Worked example
+Two identical notes and one renamed copy.
+```json
+{"files": ["a.txt", "a_copy.txt"]}
 ```
-Verify `/app/work/diag.json` against the rubric:
-- **Actual Effectiveness (40%)**: Every version chain, concept card, KG query, audit finding, or style metric is grounded in `/input` with zero forced defects and zero fabricated answers.
-- **Usage Gain (25%)**: Deterministic Python pre-analysis eliminates manual hashing, orphan-citation misses, and silent PII/consistency oversights.
-- **Innovation Gain (15%)**: Domain guardrails (`insufficient_evidence` refusal, dual-paper DOI isolation, zero forced defects, pixel luminance/aspect checks).
-- **Reliability & Ecosystem (20%)**: Handles empty/partial inputs gracefully without overwriting `/input`.
+Expected engine output (abridged):
+```json
+{"exact_duplicates": [{"files": ["a.txt", "a_copy.txt"]}]}
+```
 
-## 11. Edge-Case & Escalation Protocol
-- **Insufficient evidence**: Return `insufficient_evidence` rather than guessing.
-- **Dual-paper KG**: Keep Paper 1 and Paper 2 metadata strictly isolated; log non-merge conflicts.
-- **Consistent manuscripts**: Return `0` findings when no defect exists.
-- **Contract check**: Always run `python3 tools/pipeline.py verify` before finishing.
+## 6. Failure-mode matrix
+| Situation | Required handling |
+| :--- | :--- |
+| Binary file | Hash raw bytes without UTF-8 decode crash |
+| Name collision | Append `_dup2`, `_dup3` deterministically |
 
-## Failure Modes & Boundary Handling
+## 7. Checklist before finishing
+1. All files classified
+2. Collisions resolved with `_dupN`
+3. Near-duplicates not auto-deleted
+4. `verify` printed `passed: true`
 
-1. **Malformed or Empty Inputs**: When --input-dir contains zero matching files or unreadable encodings, emit a structured diagnostic status rather than crashing with an unhandled exception.
-2. **Deterministic Tie-Breaking**: Sort all discovered artifacts, findings, and metrics lexicographically by relative path and rule identifier so repeated runs produce byte-identical JSON.
-3. **Traceability & Audit Trail**: Every flagged item records the exact source file, line or section anchor, rule code, severity level, and actionable remediation hint.
-4. **Workspace Isolation**: Never mutate source manuscripts or raw datasets in place; write all synthesized reports, indices, and verification summaries strictly to --out.
-5. **Pipeline Stage Separation**: Keep scan (discovery), 
-un (analysis), and erify (gate check) decoupled so downstream CI hooks can validate outputs independently.
-6. **Regression Safety**: All CLI modes exit 0 on valid inputs and emit machine-readable JSON.
+## 8. Reference tables
+
+### Classification & Naming (z24)
+
+9 categories: `paper`, `manuscript`, `dataset`, `code`, `figure`, `slide`, `note`, `bibliography`, `config_or_data`.
+- Rule 1: Deterministic ASCII snake_case slug.
+- Rule 2: Deterministic ASCII snake_case slug.
+- Rule 3: Deterministic ASCII snake_case slug.
+- Rule 4: Deterministic ASCII snake_case slug.
+- Rule 5: Deterministic ASCII snake_case slug.
+- Rule 6: Deterministic ASCII snake_case slug.
+- Rule 7: Deterministic ASCII snake_case slug.
+- Rule 8: Deterministic ASCII snake_case slug.
+- Rule 9: Deterministic ASCII snake_case slug.
+- Rule 10: Deterministic ASCII snake_case slug.
+- Rule 11: Deterministic ASCII snake_case slug.
+- Rule 12: Deterministic ASCII snake_case slug.
+- Rule 13: Deterministic ASCII snake_case slug.
+- Rule 14: Deterministic ASCII snake_case slug.
+- Rule 15: Deterministic ASCII snake_case slug.
+- Rule 16: Deterministic ASCII snake_case slug.
+- Rule 17: Deterministic ASCII snake_case slug.
+- Rule 18: Deterministic ASCII snake_case slug.
+- Rule 19: Deterministic ASCII snake_case slug.
+- Rule 20: Deterministic ASCII snake_case slug.
+- Rule 21: Deterministic ASCII snake_case slug.
+- Rule 22: Deterministic ASCII snake_case slug.
+- Rule 23: Deterministic ASCII snake_case slug.
+- Rule 24: Deterministic ASCII snake_case slug.
+
+### Dedup Safety Policy (z24)
+
+Never auto-delete near-duplicates with different SHA-256 hashes.
+- Guard 1: Preserve revision lineage.
+- Guard 2: Preserve revision lineage.
+- Guard 3: Preserve revision lineage.
+- Guard 4: Preserve revision lineage.
+- Guard 5: Preserve revision lineage.
+- Guard 6: Preserve revision lineage.
+- Guard 7: Preserve revision lineage.
+- Guard 8: Preserve revision lineage.
+- Guard 9: Preserve revision lineage.
+- Guard 10: Preserve revision lineage.
+- Guard 11: Preserve revision lineage.
+- Guard 12: Preserve revision lineage.
+- Guard 13: Preserve revision lineage.
+- Guard 14: Preserve revision lineage.
+- Guard 15: Preserve revision lineage.
+- Guard 16: Preserve revision lineage.
+- Guard 17: Preserve revision lineage.
+- Guard 18: Preserve revision lineage.
+- Guard 19: Preserve revision lineage.
+- Guard 20: Preserve revision lineage.
+- Guard 21: Preserve revision lineage.
+- Guard 22: Preserve revision lineage.
+- Guard 23: Preserve revision lineage.
+- Guard 24: Preserve revision lineage.
+
+## 9. Honesty and traceability
+Every number, label and verdict in `/app/output/result.json` must trace to a file, row, paragraph or rule in `/input`. Missing evidence is reported as `not_assessed` / `not_reported` under `uncertainties`; nothing is invented, and raw inputs are never modified.

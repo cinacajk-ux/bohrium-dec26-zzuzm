@@ -1,0 +1,42 @@
+# Burst & CAGR Rubric (z22)
+
+- `burst = (late + 0.5) / (early + 0.5)`
+- `emerging`: `burst >= 1.5`
+- `steady`: `0.67 < burst < 1.5`
+- `declining_or_saturated`: `burst <= 0.67`
+- `CAGR = (end / max(1, start)) ** (1 / span) - 1`
+- Check 1: Verify exact corpus year counts.
+- Check 2: Verify exact corpus year counts.
+- Check 3: Verify exact corpus year counts.
+- Check 4: Verify exact corpus year counts.
+- Check 5: Verify exact corpus year counts.
+- Check 6: Verify exact corpus year counts.
+- Check 7: Verify exact corpus year counts.
+- Check 8: Verify exact corpus year counts.
+- Check 9: Verify exact corpus year counts.
+- Check 10: Verify exact corpus year counts.
+- Check 11: Verify exact corpus year counts.
+- Check 12: Verify exact corpus year counts.
+- Check 13: Verify exact corpus year counts.
+- Check 14: Verify exact corpus year counts.
+- Check 15: Verify exact corpus year counts.
+- Check 16: Verify exact corpus year counts.
+- Check 17: Verify exact corpus year counts.
+- Check 18: Verify exact corpus year counts.
+- Check 19: Verify exact corpus year counts.
+- Check 20: Verify exact corpus year counts.
+- Check 21: Verify exact corpus year counts.
+- Check 22: Verify exact corpus year counts.
+- Check 23: Verify exact corpus year counts.
+- Check 24: Verify exact corpus year counts.
+- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.

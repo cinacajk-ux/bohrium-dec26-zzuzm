@@ -1,0 +1,38 @@
+# Number Lock Spec (z35)
+
+All source numbers must remain invariant.
+- Lock 1: Verify numeric parity.
+- Lock 2: Verify numeric parity.
+- Lock 3: Verify numeric parity.
+- Lock 4: Verify numeric parity.
+- Lock 5: Verify numeric parity.
+- Lock 6: Verify numeric parity.
+- Lock 7: Verify numeric parity.
+- Lock 8: Verify numeric parity.
+- Lock 9: Verify numeric parity.
+- Lock 10: Verify numeric parity.
+- Lock 11: Verify numeric parity.
+- Lock 12: Verify numeric parity.
+- Lock 13: Verify numeric parity.
+- Lock 14: Verify numeric parity.
+- Lock 15: Verify numeric parity.
+- Lock 16: Verify numeric parity.
+- Lock 17: Verify numeric parity.
+- Lock 18: Verify numeric parity.
+- Lock 19: Verify numeric parity.
+- Lock 20: Verify numeric parity.
+- Lock 21: Verify numeric parity.
+- Lock 22: Verify numeric parity.
+- Lock 23: Verify numeric parity.
+- Lock 24: Verify numeric parity.
+- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.

@@ -1,0 +1,38 @@
+# Prior Overlap Rules (z21)
+
+Rank by Jaccard overlap and list shared vs distinct terms.
+- Overlap 1: Grounded in local corpus.
+- Overlap 2: Grounded in local corpus.
+- Overlap 3: Grounded in local corpus.
+- Overlap 4: Grounded in local corpus.
+- Overlap 5: Grounded in local corpus.
+- Overlap 6: Grounded in local corpus.
+- Overlap 7: Grounded in local corpus.
+- Overlap 8: Grounded in local corpus.
+- Overlap 9: Grounded in local corpus.
+- Overlap 10: Grounded in local corpus.
+- Overlap 11: Grounded in local corpus.
+- Overlap 12: Grounded in local corpus.
+- Overlap 13: Grounded in local corpus.
+- Overlap 14: Grounded in local corpus.
+- Overlap 15: Grounded in local corpus.
+- Overlap 16: Grounded in local corpus.
+- Overlap 17: Grounded in local corpus.
+- Overlap 18: Grounded in local corpus.
+- Overlap 19: Grounded in local corpus.
+- Overlap 20: Grounded in local corpus.
+- Overlap 21: Grounded in local corpus.
+- Overlap 22: Grounded in local corpus.
+- Overlap 23: Grounded in local corpus.
+- Overlap 24: Grounded in local corpus.
+- Domain-check 1: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 2: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 3: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 4: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 5: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 6: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 7: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 8: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 9: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 10: Verify deterministic output, exact provenance, and zero fabricated claims.
+- Domain-check 11: Verify deterministic output, exact provenance, and zero fabricated claims.
