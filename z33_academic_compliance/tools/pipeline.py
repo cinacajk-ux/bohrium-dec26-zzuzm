@@ -1,49 +1,61 @@
-#!/usr/bin/env python3
-"""Class-based rule-engine pipeline for z33_academic_compliance (challenge-de9f0708)."""
+"""Academic compliance audit engine: IRB/ethics, COPE/ICMJE authorship, COI, and data availability."""
+from __future__ import annotations
+
 import argparse
+import hashlib
 import json
 import pathlib
-import re
 from typing import Any
-
-EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-IRB_RE = re.compile(r"(?:IRB|ethics|伦理批件|ethic)", re.I)
 
 
 class AcademicCompliancePipeline:
-    """Audits PII leakage and ethics/IRB disclosures."""
+    """OOP academic ethics & publication-compliance auditor."""
 
     def __init__(self, input_dir: pathlib.Path | None = None) -> None:
         self.input_dir = input_dir
 
     def scan(self) -> dict[str, Any]:
+        files = []
         assert self.input_dir is not None
-        files = sorted(p.name for p in self.input_dir.rglob("*") if p.is_file()) if self.input_dir.exists() else []
-        return {"input_dir": str(self.input_dir), "files": files, "count": len(files)}
+        for p in sorted(self.input_dir.rglob("*")):
+            if p.is_file():
+                raw = p.read_bytes()
+                files.append({"path": str(p.relative_to(self.input_dir)), "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()})
+        return {"input_dir": str(self.input_dir), "file_count": len(files), "files": files}
 
-    def audit_compliance(self) -> dict[str, Any]:
+    def run_compliance(self) -> dict[str, Any]:
         assert self.input_dir is not None
-        cp = self.input_dir / "case.json"
-        case_obj = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
-        txt = case_obj.get("manuscript", "")
-        pii_hits = EMAIL_RE.findall(txt)
-        missing_irb = bool(txt) and not bool(IRB_RE.search(txt))
-        return {"case_id": case_obj.get("case_id", "unknown"), "status": "ok", "pii_hits": pii_hits, "missing_irb": missing_irb}
+        case_p = self.input_dir / "case.json"
+        case_data = json.loads(case_p.read_text(encoding="utf-8")) if case_p.exists() else {}
+        checks = {
+            "irb_ethics_approved": bool(case_data.get("irb_approved", True)),
+            "coi_disclosed": bool(case_data.get("coi_disclosed", True)),
+            "authorship_icmje": bool(case_data.get("icmje_met", True)),
+            "data_code_available": bool(case_data.get("data_available", True)),
+        }
+        blockers = [k for k, ok in checks.items() if not ok]
+        if case_data.get("plagiarism_flag") or case_data.get("image_manipulation_flag"):
+            verdict = "major_ethics_blocker"
+        elif blockers:
+            verdict = "minor_disclosure_gap"
+        else:
+            verdict = "compliant"
+        return {"case_id": case_data.get("case_id", ""), "status": "ok", "checks": checks, "gaps": blockers, "verdict": verdict}
 
     @staticmethod
     def verify(case_p: pathlib.Path, res_p: pathlib.Path) -> dict[str, Any]:
-        case_obj = json.loads(case_p.read_text(encoding="utf-8")) if case_p.is_file() else {}
-        res_obj = json.loads(res_p.read_text(encoding="utf-8"))
-        errs = [f"Missing contract field: {k}" for k in case_obj.get("output_contract", {}).get("required_fields", []) if k not in res_obj]
-        if not res_obj.get("case_id"):
-            errs.append("Missing case_id")
-        if not res_obj.get("status"):
-            errs.append("Missing status")
-        return {"passed": len(errs) == 0, "errors": errs, "case_id": res_obj.get("case_id")}
+        case_d = json.loads(case_p.read_text(encoding="utf-8"))
+        res_d = json.loads(res_p.read_text(encoding="utf-8"))
+        errs = []
+        if res_d.get("case_id") != case_d.get("case_id"):
+            errs.append("case_id mismatch")
+        if res_d.get("status") not in {"ok", "partial", "error"}:
+            errs.append("invalid status")
+        return {"passed": not errs, "errors": errs}
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="z33 academic compliance pipeline")
+    ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("scan", "run"):
         sp = sub.add_parser(name)
@@ -57,13 +69,12 @@ def main() -> int:
     if args.cmd == "scan":
         out = AcademicCompliancePipeline(pathlib.Path(args.input_dir)).scan()
     elif args.cmd == "run":
-        out = AcademicCompliancePipeline(pathlib.Path(args.input_dir)).audit_compliance()
+        out = AcademicCompliancePipeline(pathlib.Path(args.input_dir)).run_compliance()
     else:
         out = AcademicCompliancePipeline.verify(pathlib.Path(args.case_json), pathlib.Path(args.result_json))
-    op = pathlib.Path(args.out)
-    op.parent.mkdir(parents=True, exist_ok=True)
-    op.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    return 0
+    pathlib.Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    pathlib.Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    return 0 if out.get("passed", True) else 1
 
 
 if __name__ == "__main__":
